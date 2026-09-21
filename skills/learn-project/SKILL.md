@@ -24,6 +24,33 @@ Run this workflow only when the user explicitly invokes this skill. Names:
 `$learn-project`, `/learn-project`. Asking to explain a repo, read the codebase,
 or understand a project in passing is not enough.
 
+## What this produces
+
+One UTF-8 JSON study file is the source of truth for both outputs. Author it
+against [the study format](references/study-format.md); that schema is required,
+not optional. Then render it:
+
+```bash
+python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --check
+python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --output <out>/study.html
+```
+
+Resolve `SKILL_DIR` to the installed directory containing this `SKILL.md`;
+`references/`, `scripts/` and `assets/` are its children. Never assume the
+working directory is the skill directory. Python 3.10+ and the standard library
+are the only requirements.
+
+The second command writes `study.html` **and** `study.md` beside it, replacing
+each file individually, so a partial failure is possible: confirm both files
+exist and are non-empty before reporting delivery. Keep the JSON with them. A
+`--check` pass proves the contract only — it never opens the studied source, and
+it reports a layout note when the overview diagram is too wide to fit the
+reading column.
+
+Name and place the study `<output-dir>/<project-slug>.study.json`, preferring a
+stable directory outside the studied checkout unless the user specifies a
+destination, and report all three absolute paths in your final message.
+
 ## Start at the depth the user needs
 
 Infer the project, learning question, desired depth, and existing understanding
@@ -156,8 +183,10 @@ For continuing work, reuse evidence that still matches the project and revision;
 refresh what changed or what the new question depends on. If a new finding
 corrects an earlier statement, name the correction and its consequence. Do not
 repeat an entire overview unless the changed understanding warrants it. Without
-prior context, recover it from supplied notes or the project rather than claiming
-memory of an earlier session.
+prior context, locate the existing study in this order: a path given earlier in
+the conversation, then a path in the user's request, then ask the user. If none
+exists, say so and start a new study; never claim to have updated a study you
+did not open.
 
 ## Deliver a browser-readable study
 
@@ -175,8 +204,9 @@ original source text.
 
 After investigating, author one study data file using
 [the study format](references/study-format.md). Generate both HTML and a portable
-Markdown export from it, outside the studied project unless the user specifies
-a destination. Update that same data and regenerate after substantive follow-ups.
+Markdown export from it as described in
+[What this produces](#what-this-produces). Update that same data and regenerate
+after substantive follow-ups.
 Do not maintain a competing hand-written report or substitute format completion
 for missing research. Empty optional areas are preferable to invented content.
 

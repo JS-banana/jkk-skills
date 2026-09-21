@@ -55,18 +55,22 @@ Keep omitted optional content empty rather than inventing it.
 
 ## Render and inspect
 
-Resolve `LEARN_PROJECT_SKILL` to this Skill's directory. Use Python 3.10+:
-
-```bash
-python3 "$LEARN_PROJECT_SKILL/scripts/render.py" /output/study.json --check
-python3 "$LEARN_PROJECT_SKILL/scripts/render.py" /output/study.json --output /output/study.html
-```
+Resolve `SKILL_DIR` to the installed directory containing `SKILL.md`
+(`references/`, `scripts/` and `assets/` are its children). The two commands and
+the output convention are in [What this produces](../SKILL.md#what-this-produces);
+use Python 3.10+ and absolute paths derived from `SKILL_DIR`.
 
 The renderer needs only the standard library. The single HTML has no network,
 server, CDN, package, or other Skill dependency. Keep JSON with the outputs and
 regenerate after corrections. Optional frontmatter is authored in JSON, not added
 to generated Markdown by hand. Files are replaced individually, not as a multi-file
-transaction; do not report success after a partial failure.
+transaction; confirm both `study.html` and `study.md` exist and are non-empty
+before reporting success.
+
+The overview diagram is never scaled below its designed size — a diagram wider
+than the reading column scrolls instead, so its 12px edge labels stay legible.
+When `--check` prints a layout note, narrow the diagram with `overview.groups`,
+explicit `nodes[].position`, or fewer nodes rather than accepting the scroll.
 
 The validator checks structure, IDs, links, safe escaping, and excerpt line counts.
 It does not inspect repositories or verify the truth of conclusions. Independently

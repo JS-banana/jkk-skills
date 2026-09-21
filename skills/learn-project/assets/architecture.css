@@ -1,6 +1,11 @@
 /* The overview is a readable document diagram, not a graph editor. */
-.map-board { display: block; overflow-x: auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fafbfdf0; }
-.architecture { display: block; width: var(--diagram-width); max-width: 100%; min-width: min(var(--diagram-width), 940px); height: auto; font-family: inherit; }
+.map-board { display: block; width: fit-content; max-width: 100%; overflow-x: auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fafbfdf0; }
+/* The board shrink-wraps the diagram so a narrow flow never sits in a wide
+   empty box, and the diagram is never scaled below its designed size: node
+   titles are 16px and edge labels 12px, so any shrink would push the labels
+   under the 12px legibility floor. A diagram wider than its column scrolls.
+   Keep in step with architecture.COMFORTABLE_WIDTH. */
+.architecture { display: block; width: var(--diagram-width); height: auto; font-family: inherit; }
 .architecture-boundary rect { fill: #f1f3f8; stroke: #d9deea; stroke-dasharray: 5 4; }
 .architecture-boundary text { fill: #647089; font-size: 13px; font-weight: 600; }
 .architecture .map-node { display: inline; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -32,8 +37,11 @@
 .map-legend { font-size: .78rem; color: var(--muted); margin: 10px 0; }
 .relationships li:target { outline: 2px solid var(--accent); outline-offset: 5px; }
 @media print {
-  .map-board { overflow: visible; }
-  .architecture { min-width: 0; width: 100%; }
+  .map-board { overflow: visible; width: auto; break-inside: avoid; }
+  /* Never upscale a diagram to the page width: that turned a 344px flow into
+     oversized nodes and a mostly-empty page. Wide diagrams still scale down
+     to fit, because print cannot scroll. */
+  .architecture { min-width: 0; width: min(100%, var(--diagram-width)); }
   .architecture .map-node, .architecture .architecture-edge, .architecture .architecture-edge-label { opacity: 1 !important; }
   .architecture .path-order, .map-path-control, .map-path-description { display: none !important; }
 }

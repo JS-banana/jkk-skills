@@ -6,6 +6,21 @@ import math
 from study_text import plain_text
 
 
+# Node box and grid pitch. The pitch leaves room for real edge labels between
+# nodes; three columns plus label margins stay inside the reading column.
+W, H, DX, DY = 224, 90, 350, 174
+# The diagram is never scaled below its designed size. Node titles render at
+# 16px and edge labels at 12px, so any shrink would push the labels under the
+# 12px legibility floor; a diagram wider than its reading column scrolls
+# instead. Keep in step with the width rule in ``assets/architecture.css``:
+# the reading column is 1060px and the board's two 1px borders leave 1058px of
+# content box, so a diagram wider than that scrolls at a desktop reading width.
+COMFORTABLE_WIDTH = 1058
+# Three columns of W-wide nodes at DX pitch fit the reading column; a fourth
+# would not. Grouped layouts wrap into a new band past this many columns.
+MAX_GROUP_COLUMNS = 3
+
+
 def wrapped(text, limit):
     lines, line, width = [], "", 0
     for char in text:
@@ -18,6 +33,71 @@ def wrapped(text, limit):
     return lines + ([line] if line else [])
 
 
+def layout_columns(count):
+    """Balance an ungrouped flow across at most three columns.
+
+    A single column leaves most of the board empty; an unbounded row would
+    shrink the rendered text below the legibility floor. ``ceil(sqrt(n))``
+    keeps the rows and columns balanced (four nodes become 2x2 rather than a
+    lopsided 3+1), and the cap of three keeps a full row inside the reading
+    column at the diagram's own scale.
+    """
+    if count <= 3:
+        return count
+    return min(3, math.ceil(math.sqrt(count)))
+
+
+def placements(overview):
+    """Return the authored or default ``[column, row]`` for every node.
+
+    Groups make each boundary a column and stack its members down that column.
+    Past ``MAX_GROUP_COLUMNS`` the columns wrap into a new band, so a study with
+    many boundaries stays inside the reading column instead of growing a canvas
+    the reader can only pan across. Without groups the nodes follow a balanced
+    row-major grid, so a short cooperation flow reads left to right instead of
+    becoming a narrow vertical strip. Explicit ``position`` values always win;
+    validation requires them for all nodes or none.
+    """
+    nodes = overview["nodes"]
+    groups = overview.get("groups", [])
+    group_index = {group["id"]: i for i, group in enumerate(groups)}
+    positions = {}
+    if groups:
+        counts = {}
+        for node in nodes:
+            group = node.get("group", "")
+            counts[group] = counts.get(group, 0) + 1
+        # Declared groups keep their order; any undeclared bucket trails them.
+        order = [group["id"] for group in groups]
+        order += [group for group in counts if group not in group_index]
+        bands = [order[i:i + MAX_GROUP_COLUMNS] for i in range(0, len(order), MAX_GROUP_COLUMNS)]
+        band_top, top = {}, 0
+        for index, band in enumerate(bands):
+            band_top[index] = top
+            top += max((counts.get(group, 0) for group in band), default=0) + 1
+        row_in_group = {}
+        for node in nodes:
+            group = node.get("group", "")
+            col = order.index(group) % MAX_GROUP_COLUMNS
+            row = band_top[order.index(group) // MAX_GROUP_COLUMNS] + row_in_group.get(group, 0)
+            row_in_group[group] = row_in_group.get(group, 0) + 1
+            positions[node["id"]] = node.get("position", [col, row])
+        return positions
+    columns = layout_columns(len(nodes))
+    for index, node in enumerate(nodes):
+        positions[node["id"]] = node.get("position", [index % columns, index // columns])
+    return positions
+
+
+def estimated_width(overview):
+    """Width of the diagram at its own scale, for layout advisories."""
+    nodes = overview.get("nodes", [])
+    if not nodes:
+        return 0
+    positions = placements(overview)
+    return max(48 + col * DX for col, row in positions.values()) + W + 48
+
+
 def render_architecture(overview, zh, terms=None):
     terms = terms or {}
     e = lambda value: html.escape(str(value), quote=True)
@@ -25,16 +105,8 @@ def render_architecture(overview, zh, terms=None):
     if not nodes:
         return ""
     groups = overview.get("groups", [])
-    group_index = {group["id"]: i for i, group in enumerate(groups)}
-    counters, positions = {}, {}
-    for node in nodes:
-        group = node.get("group", "")
-        col = group_index.get(group, len(groups)) if groups else 0
-        row = counters.get(group, 0)
-        counters[group] = row + 1
-        positions[node["id"]] = node.get("position", [col, row])
-    # Room for real labels between nodes; the SVG scales but is never shrunk below readable size.
-    w, h, dx, dy = 224, 90, 370, 174
+    positions = placements(overview)
+    w, h, dx, dy = W, H, DX, DY
     xy = {key: (48 + col * dx, 78 + row * dy) for key, (col, row) in positions.items()}
     width = max(x for x, y in xy.values()) + w + 48
     height = max(y for x, y in xy.values()) + h + 48

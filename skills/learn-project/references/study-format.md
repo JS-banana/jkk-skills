@@ -143,11 +143,18 @@ The overview renders an SVG with labeled, directed relationships. Optional field
 - `nodes[].caption`: a short literal responsibility label for the diagram; the full
   `summary` remains in node details. Prefer reader-facing words to symbol lists.
 - `nodes[].position`: `[column, row]`, integers 0–20. Supply for every node or none;
-  positions must be distinct. Omit for grouped column layout. This arranges the
+  positions must be distinct. Omit to use the default: a grouped study stacks each
+  group's members down that group's column, wrapping into a new band after three
+  columns so a study with many boundaries still fits the reading column; an
+  ungrouped study lays the nodes out in a balanced row-major grid of at most three
+  columns. This arranges the
   diagram, never establishes a runtime relationship. Canvas bounds include routed
   edges, labels and path markers; this is a conservative text estimate, not browser
   font measurement or a general collision-free graph layout guarantee. Keep groups spatially separate
   and leave intermediate rows free for long connections; inspect label collisions.
+  The diagram is never scaled below its designed size, so a layout wider than the
+  reading column scrolls; `--check` prints a layout note when that happens. Keep the
+  canvas inside roughly 1050px — prefer `groups` or fewer nodes over widening it.
 - `edges[].diagram_label`: a concise label for the same relationship. Full `label`
   and evidence remain in the relationship detail. Do not omit material uncertainty
   in the short label; explain any compact marker nearby.

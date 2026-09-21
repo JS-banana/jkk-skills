@@ -11,7 +11,7 @@ import re
 import tempfile
 from urllib.parse import quote, urlsplit
 
-from architecture import render_architecture
+from architecture import COMFORTABLE_WIDTH, estimated_width, render_architecture
 from source_reading import highlight_lines, language_for
 from study_text import INLINE, term_ids, prose_values
 
@@ -440,8 +440,11 @@ def markdown(data):
         out += [f'### {escape_markdown(item["title"])}', inline_markdown(item["body"]), refs(item.get("evidence", []))]
     for node in data["overview"]["nodes"]:
         out += [f'### {escape_markdown(node["title"])}', inline_markdown(node["summary"]), refs(node.get("evidence", []))]
+    # The portable export names relationships with the reader-facing node
+    # titles, matching the HTML. Internal ids never reach the reader.
+    node_titles = {node["id"]: node["title"] for node in data["overview"]["nodes"]}
     for edge in data["overview"]["edges"]:
-        out += [escape_markdown(edge["from"]) + " — " + inline_markdown(edge["label"]) + " → " + escape_markdown(edge["to"]), refs(edge.get("evidence", []))]
+        out += [escape_markdown(node_titles[edge["from"]]) + " — " + inline_markdown(edge["label"]) + " → " + escape_markdown(node_titles[edge["to"]]), refs(edge.get("evidence", []))]
     for path in data["overview"].get("paths", []):
         out += [f'### {escape_markdown(path["title"])}', inline_markdown(path["summary"])]
         out += ["\n".join(f'{order}. {inline_markdown(data["overview"]["edges"][index]["label"])}' for order, index in enumerate(path["edges"], 1))]
@@ -506,8 +509,16 @@ def main():
     args = parser.parse_args()
     try:
         data = validate(json.loads(args.study.read_text(encoding="utf-8")))
+        width = estimated_width(data["overview"])
+        note = ""
+        if width > COMFORTABLE_WIDTH:
+            note = (f"Layout note: the overview diagram is about {width}px wide. It will scroll "
+                    f"horizontally and its labels will sit at the 12px legibility floor; consider "
+                    f"groups, explicit positions, or splitting the diagram.")
         if args.check:
             print("Study format valid. Research claims and source contents are not verified.")
+            if note:
+                print(note)
             return
         if args.output is None or args.output.suffix.lower() != ".html":
             raise ValueError("--output must be an .html path")
@@ -520,6 +531,8 @@ def main():
         write_atomic(md_path, text)
         write_atomic(args.output, page)
         print(f"HTML: {args.output.resolve()}\nMarkdown: {md_path.resolve()}")
+        if note:
+            print(note)
     except (ValueError, OSError, TypeError) as error:
         parser.exit(1, f"Study error: {error}\n")
 

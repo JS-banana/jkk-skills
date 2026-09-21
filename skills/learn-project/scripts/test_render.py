@@ -246,6 +246,64 @@ class StudyRenderingTests(unittest.TestCase):
             self.assertGreater(height + top, y + 20)
             self.assertLess(top, y - 35)
 
+    def test_ungrouped_default_layout_is_a_balanced_grid(self):
+        from architecture import estimated_width, placements
+        nodes = [{"id": f"n{i}", "title": f"Node {i}", "summary": "s"} for i in range(4)]
+        overview = {"nodes": nodes, "edges": []}
+        positions = placements(overview)
+        # Four nodes balance 2x2; a single column would leave the board mostly empty.
+        self.assertEqual([positions[f"n{i}"] for i in range(4)], [[0, 0], [1, 0], [0, 1], [1, 1]])
+        self.assertGreater(estimated_width(overview), 600)
+        self.assertLess(estimated_width(overview), 1050)
+        # Three nodes stay on one row.
+        three = {"nodes": nodes[:3], "edges": []}
+        self.assertEqual([placements(three)[f"n{i}"][1] for i in range(3)], [0, 0, 0])
+
+    def test_many_groups_wrap_into_bands(self):
+        from architecture import COMFORTABLE_WIDTH, MAX_GROUP_COLUMNS, estimated_width, placements
+        groups = [{"id": f"g{i}", "title": f"Group {i}"} for i in range(6)]
+        nodes = [{"id": f"n{i}-{j}", "title": f"N{i}{j}", "summary": "s", "group": f"g{i}"}
+                 for i in range(6) for j in range(2)]
+        overview = {"nodes": nodes, "edges": [], "groups": groups}
+        positions = placements(overview)
+        columns = {col for col, row in positions.values()}
+        # A fourth group column would push the diagram past the reading column.
+        self.assertEqual(max(columns), MAX_GROUP_COLUMNS - 1)
+        self.assertLessEqual(estimated_width(overview), COMFORTABLE_WIDTH)
+        # The second band sits below the first, not beside it.
+        self.assertEqual(positions["n3-0"], [0, 3])
+
+    def test_check_reports_a_diagram_wider_than_the_reading_column(self):
+        self.study["overview"]["nodes"] = [
+            {"id": f"n{i}", "title": f"Node {i}", "summary": "s", "position": [i, 0]} for i in range(4)]
+        self.study["overview"]["edges"] = []
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "study.json"
+            source.write_text(json.dumps(self.study))
+            result = subprocess.run([sys.executable, str(Path(render.__file__)), str(source), "--check"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Layout note", result.stdout)
+        # A compact default layout stays silent.
+        self.study["overview"]["nodes"] = [
+            {"id": f"n{i}", "title": f"Node {i}", "summary": "s"} for i in range(3)]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "study.json"
+            source.write_text(json.dumps(self.study))
+            result = subprocess.run([sys.executable, str(Path(render.__file__)), str(source), "--check"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Layout note", result.stdout)
+
+    def test_markdown_edges_use_reader_facing_titles(self):
+        self.study["overview"]["nodes"] = [
+            {"id": "entry", "title": "Entry point", "summary": "s"},
+            {"id": "worker", "title": "Worker", "summary": "s"}]
+        self.study["overview"]["edges"] = [{"from": "entry", "to": "worker", "label": "sends work"}]
+        exported = render.markdown(render.validate(self.study))
+        self.assertIn("Entry point — sends work → Worker", exported)
+        self.assertNotIn("entry — sends work → worker", exported)
+
     def test_invalid_input_preserves_existing_exports(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
