@@ -1,74 +1,69 @@
-# README Review Rubric
+# Review Checks
 
-Use this for audits and before presenting a generated README.
+Review the result against the reader's task. These checks support judgment;
+they are not a required section list or a default numerical scorecard.
 
-## Veto Rules
+## Content and Restraint
 
-Any veto blocks an A/S grade regardless of total score:
+- The opening explains a concrete purpose and the intended reader has an honest
+  next step: download, use, deploy, explore, or contribute as appropriate.
+- Claims and examples have evidence. Source capability, release availability,
+  and observed runtime behavior are not conflated. Important limitations are
+  findable where they qualify a promise.
+- **Maintainer test**: If you removed the maintainer- and ops-focused
+  paragraphs, would a first-time visitor lose anything needed to decide or
+  start? Unless the primary audience is contributors, trim or relocate what
+  fails this test.
+- Each section earns its place. Repeated ideas or duplicate visuals have been
+  consolidated; detailed instructions live where they belong rather than
+  crowding the entrance.
+- Changes preserve accepted content and layout where the user wanted them kept.
+  Referenced guides and language variants remain consistent.
 
-- Missing project name or value proposition.
-- No locally supported install/setup or usage path.
-- Commands, badges, links, screenshots, APIs, or config options are fabricated.
-- Existing accurate README content was removed without reason.
-- Broken relative links or images are present and not reported.
-- Secrets or private tokens appear in examples.
+## Reading and Presentation
 
-## Scorecard
+For presentation work, inspect the rendered result using the guidance in
+[presentation](presentation.md). Check the body as well as the opening:
 
-Score out of 100:
+- Can a reader scan the main groups and find how to start?
+- Does each paragraph have a coherent topic, with distinct topics separated?
+- Do headings, emphasis, links, and whitespace convey priority without competing?
+- Does each visual add information, and remain understandable at its shown size?
+- Are short instructions directly readable, with disclosures reserved for
+  genuinely substantial optional material?
+- Does the narrow layout remain readable without overflow, crushed table
+  columns, or awkward link walls?
 
-| Dimension | Points | What to check |
-|-----------|--------|---------------|
-| Evidence and accuracy | 30 | Claims trace to local files or user input; no invented badges, commands, assets, or status. |
-| First-screen clarity | 15 | A new reader knows what it is, who it is for, and why it matters within seconds. |
-| Runnable path | 20 | Install/setup and usage are copy-pasteable, ordered, and suited to the project type. |
-| Structure and navigation | 15 | Sections match the chosen shape; optional sections are included only when useful. |
-| Writing quality | 10 | Concrete language, consistent terms, short paragraphs, no generic filler. |
-| Maintenance | 10 | Links/assets resolve, commands are easy to re-check, future docs have clear owners or pointers. |
+An attractive hero does not establish that the whole page works. A shorter file
+does not guarantee lower reading effort, and a longer file does not guarantee
+completeness.
 
-## Grade Scale
+## Static Checks and Their Limits
 
-| Grade | Score | Meaning |
-|-------|-------|---------|
-| S | 90-100 | Strong enough to serve as a project-facing example. |
-| A | 80-89 | High quality with small improvements possible. |
-| B | 70-79 | Usable but at least one important dimension needs work. |
-| C | 60-69 | Basic shape exists, but multiple gaps remain. |
-| D | 50-59 | Significant rewrite needed. |
-| F | 0-49 | Not trustworthy or not useful. |
+Run [the helper](../scripts/validate.py) against the actual README path when
+useful, using its resolved absolute script path regardless of working directory.
+It performs conservative offline checks on a supported subset of local
+Markdown/HTML links, anchors, and common structural issues; it does not fetch
+remote URLs, prove factual claims, execute examples, or render GitHub.
 
-## Report Format
+Fix definite errors and judge warnings in context—an intentional template
+example, plain-text code block, or deliberate badge treatment is not
+automatically a defect. Do not delete useful content merely to silence a
+heuristic, and manually verify destinations or syntax outside the helper's
+coverage (see the docstring in `scripts/validate.py` for exact parser bounds).
+When maintaining this skill itself, run `validate.py --skill` and
+[the CLI regression tests](../scripts/test_validate.py).
 
-```markdown
-## README Review
+## Report What Was Established
 
-Score: 82/100 (A)
+For an audit, lead with actionable findings, locations, consequences, and
+focused recommendations. For an edit, state what changed, notable intentional
+omissions (and where those details live), how it was checked, and material work
+still unverified. Distinguish local preview from target-host verification, and
+inspected commands from executed ones.
 
-Findings:
-- High: [unsupported badge] The npm badge has no local or user-provided proof of publication.
-- Medium: [quick start] The first runnable example appears after installation details.
-
-Passed:
-- Project purpose is clear in the first screen.
-- Usage command is backed by `package.json` bin field.
-
-Assumptions:
-- Repository remote is public, but package publication was not verified.
-
-Validation:
-- `python3 scripts/validate.py --readme README.md` passed.
-- Warning at line 40 (`TODO` in a heading) is an intentional Roadmap section.
-```
-
-Report every `WARN` the script emitted with either the fix applied or the reason
-it is intended. Silently dropping warnings hides real leftovers.
-
-For code-review style requests, lead with findings before score or summary.
-
-## Manual Judgment Prompts
-
-- Would a new reader know whether this project is for them?
-- Can the reader run one useful path without guessing?
-- Does every status marker have evidence?
-- Are examples real enough to copy, but small enough to scan?
-- Is the README an entry point, not a full internal manual?
+Do not add a score, grade, long checklist, or unsupported-facts inventory to
+every response. If a scored comparison is requested, define criteria
+appropriate to the reader and keep evidence failures explicit; a total cannot
+compensate for fabricated claims, exposed private data, or a broken essential
+entry path.

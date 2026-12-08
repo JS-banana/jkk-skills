@@ -1,147 +1,120 @@
-# Presentation and Layout
+# Presentation and Real Media
 
-How a README looks is part of what it communicates: visual hierarchy is how a
-human decides in seconds whether to keep reading. Use this file when creating
-or rewriting a README, or when the user asks for visual polish. Layout never
-overrides evidence — every badge, image, and link still needs local backing
-per `method.md` and `badges.md`.
+Treat layout as part of reading. Preserve the project's recognizable identity
+and the user's accepted areas. Work within the target renderer's capabilities;
+GitHub Markdown is not a custom website with arbitrary CSS.
 
-## First-Screen Anatomy
+## Hierarchy and Reading Rhythm
 
-For public repositories with visual identity, a centered header in this order:
+The first view should establish the name, purpose, and a credible next action.
+A logo and centered header can suit an established visual identity; plain
+Markdown can do the same job. For apps, sites, and showcases, check whether the
+repository already has an existing icon, logo, or cover visual before skipping a
+lightweight identity mark, rather than inventing new branding as a side effect
+of README work.
 
-```html
-<div align="center">
-  <img src="docs/assets/logo.png" width="120" alt="Project logo">
-  <h1>project-name</h1>
-  <p>One-line value proposition.</p>
-  <p><!-- badge row --></p>
-  <p>
-    <a href="#quick-start">Quick Start</a> ·
-    <a href="docs/">Docs</a> ·
-    <a href="#examples">Examples</a>
-  </p>
-</div>
-```
+Make the body as deliberate as the opening. Use short, informative headings and
+coherent paragraphs, with space separating different purposes. Judge line length
+and density in the rendered result, including a narrow viewport; a source-line
+or character limit cannot guarantee readable paragraphs.
 
-Rules:
+Use emphasis to identify what matters, not to highlight every feature name.
+Avoid switching repeatedly among bold text, inline code, links, and callouts in
+ordinary prose. File types and app names do not automatically need code styling.
+Give supplementary links a quiet, specific destination; place one after a
+paragraph when inline links interrupt the explanation.
 
-- Order is logo → title → tagline → badges → nav links. Omit any missing piece
-  rather than filling it with an invented asset.
-- Nav links point only to sections and files that exist. A language switcher
-  (see Bilingual README) joins this row with the same `·` separators.
-- Use a plain Markdown H1 instead when the repo is internal, sparse, or has no
-  logo; a centered header on an empty project reads as overcompensation.
-- Registry pages (npm, PyPI, crates.io) sanitize or ignore some HTML, so keep
-  the project name and value proposition readable as plain text even inside an
-  HTML header, and never put critical facts only in HTML attributes.
+Use ordinary prose for explanation, lists for parallel facts or real sequences,
+and tables for comparisons or compact reference maps. Keep table key columns
+short (such as top-level directories or short labels); when entries are long
+file paths, code symbols, or sentences, use a bulleted list so narrow viewports
+do not crush or hide adjacent columns. Headings already create grouping; extra
+rules, cards, badges, or emoji need a reason. These elements are independent
+choices, not a style package that must be adopted all at once.
 
-## Two Legitimate Styles
+A short useful caveat should remain a short sentence. Use details/summary only
+for substantial optional material that belongs on the same page. Essential
+requirements and the primary try/install path stay visible. If information has
+a better home in a guide, link there instead of creating a hidden mini-manual.
+A table of contents is useful only when the page's length and navigation need it.
 
-A 2026-07 survey of 20 well-known repositories (react, vite, fastapi, ripgrep,
-shadcn/ui, ant-design, dify, lobe-chat, and similar) shows two coherent
-registers; pick one and stay consistent rather than mixing halves of each:
+When asked to research open-source conventions, inspect comparable projects
+with similar readers and distribution. Borrow the reason a pattern works, not
+its ornaments. Do not rely on an unattributed survey or frozen popularity/line
+counts as evidence for a universal style rule.
 
-- **Engineering restraint** (the mainstream, and the default): plain or lightly
-  centered header, 0-5 badges, no growth widgets. shadcn/ui's entire README is
-  17 lines with one hero image; ripgrep leads with plain text. Restraint at
-  high star counts reads as confidence.
-- **Community product** (dify, lobe-chat): grouped badge wall split into rows
-  with `<br/>`, star history chart, contributors wall, language switcher, and
-  emoji on every major heading — all or none. Badge-heavy files stay editable
-  only with reference-style links (`[![][shield]][link]` with definitions at
-  the bottom of the file), and long ones add `<a name="readme-top"></a>` plus
-  back-to-top links.
+## Select a Visual With a Job
 
-Choose community-product style only when the project actually courts a
-community (open-source product, plugin ecosystem, self-host audience). Default
-to restraint.
+For visual products, default to one primary demonstration area near the opening.
+Choose a screenshot when readers need to see the interface, and a short demo
+when the interaction is what explains the product. An additional image should
+answer a different important question; do not include every asset produced.
+CLI output, a diagram, or a minimal code example may be the better evidence for
+other projects. Do not force media into an already clear README.
 
-## Logo Sourcing
+Use informative alternative text and a size that keeps the interface legible
+without dominating the page. Check animation pacing, looping, first-frame
+usefulness, and file weight. The adjacent prose must still explain the value
+without requiring someone to watch the animation.
 
-- Prefer an existing asset, in this order: files already in the repo
-  (`docs/assets/`, `public/`, `.github/`), the project site's own CDN, the
-  org/user avatar. In the survey, every logo was an existing brand asset —
-  none were invented for the README.
-- No logo is a respectable choice: use a plain H1, never a placeholder image.
-- Generating a logo is a user decision. Offer it; on yes, produce a simple SVG
-  wordmark, commit it to the repo (for example `docs/assets/logo.svg`), and
-  reference it locally. Do not hotlink generated images from external hosts.
+Prefer stable repository assets or the project's established media hosting.
+Verify relative paths and linked remote assets. Dark/light variants are useful
+when available and necessary, not mandatory. Remove only newly produced assets
+that have become unused; check references before deleting existing files.
 
-## Community and Growth Widgets
+## Capture Real Product Evidence
 
-These widgets claim traction. Use them only on public repos where community
-growth is part of the pitch; on a young or internal repo they advertise the
-absence of what they measure.
+When media creation is authorized and useful:
 
-- Star history chart: place it in the community/contributing section near the
-  bottom, dark-mode aware, collapsed in `<details>` when the section is long.
-  Requires a public repo and the real owner/repo substituted:
+- Establish what version and configuration will be shown and how they relate to
+  the distributed product. A source build can demonstrate implemented UI but
+  does not prove acceptance of a particular released binary.
+- Choose one representative workflow with believable sample content. Prefer
+  an isolated demo account or library so recording does not expose or alter
+  personal data. Do not enable real external integrations just to fill a shot.
+- Capture actual application states using available supported tools. Never
+  present a generated mockup or redrawn UI as a real screenshot. Identify a
+  prototype or illustration when one is intentionally requested.
+- Keep private data out of published assets and inspect the final files, not
+  just the capture command's success. Distinguish a continuous recording from
+  an animation assembled from real operation frames when relevant.
+- Track temporary app/system changes and restore what was changed. Follow the
+  environment's permission rules; do not disable protections or change unrelated
+  settings to obtain a cleaner shot. Clean up only task-owned temporary data.
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)"
-          srcset="https://api.star-history.com/svg?repos=owner-name/repo-name&type=Date&theme=dark">
-  <img src="https://api.star-history.com/svg?repos=owner-name/repo-name&type=Date"
-       alt="Star history chart" width="100%">
-</picture>
-```
+Retain useful capture provenance in a suitable ignored working location or an
+existing asset record, without adding operational logs to the public README.
+If capture is blocked, report the missing evidence rather than substituting a
+fabricated interface or calling unfinished media complete.
 
-- Contributors wall (`https://contrib.rocks/image?repo=owner-name/repo-name`)
-  only when there is a real multi-contributor base to show.
-- Sponsor sections only when sponsorship actually exists (GitHub Sponsors or
-  OpenCollective evidence), per the no-invented-claims rule in `method.md`.
+## Render Where It Will Be Read
 
-## Media
+For a substantial presentation change, inspect the complete page at its intended
+renderer and at a representative narrow width. Look beyond the hero: check topic
+grouping, long paragraphs, heading weight, table wrapping, inline-link clutter,
+and page ending. Verify any interactive HTML introduced, such as disclosures,
+and meaningful media states. Check dark mode if the change adds theme-dependent
+assets.
 
-- UI projects: one hero screenshot or short GIF/video directly after the first
-  screen. One strong visual beats four weak ones.
-- Constrain size with `width=` on an `<img>` tag; always set `alt`.
-- Store assets in the repo (for example `docs/assets/`) so links cannot rot;
-  do not hotlink third-party hosts.
-- Dark/light adaptive images when both variants exist:
+For public GitHub repositories, tools such as `gh api /markdown -f mode=markdown`
+can approximate GitHub's HTML output and sanitization without publishing; avoid
+`mode=gfm` for READMEs (it applies comment-style hard line breaks), pair the
+output with GitHub-like Markdown CSS to inspect layout, and avoid sending
+unpublished private text to external APIs. A local preview can approximate
+layout, but cannot prove the target host's CSS, HTML sanitization, or anchor
+behavior. State that boundary when using a fallback. Do not publish just to
+obtain a preview. If tools are unavailable, inspect the source and disclose
+that visual rendering remains unverified.
 
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" alt="Screenshot" width="720">
-</picture>
-```
+## Bilingual Pages
 
-## GitHub-Flavored Building Blocks
-
-- Alerts for genuinely important asides, at most one per screen:
-  `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
-  These render only on GitHub; content must still make sense as a plain quote.
-- `<details><summary>…</summary></details>` for long optional content: full
-  CLI flag tables, FAQ, changelog excerpts. Never collapse the quick start or
-  install steps.
-- Mermaid code blocks for architecture only when the system is complex enough
-  that readers need the mental model.
-- Add a table of contents only when the README exceeds roughly two screens and
-  GitHub's auto-generated outline is not enough; link real headings only.
-
-## Rhythm and Scannability
-
-- Short paragraphs (three lines or fewer); one idea per section.
-- Lists for parallel facts; tables only for enumerable data such as config
-  options, commands, or compatibility matrices — explanations go in prose.
-- Emoji in section headings is a binary style choice: all major sections or
-  none. Pick task-relevant emoji, and skip them for formal or enterprise
-  projects.
-- Blank line before and after every heading, code block, and table.
-- Horizontal rules sparingly — headings already separate sections.
-
-## Bilingual README
-
-- Keep the canonical `README.md` in the primary audience's language; add the
-  second language as `README.zh-CN.md`, `README.en.md`, or similar.
-- Put a language switcher line directly under the title in both files:
-
-```markdown
-**English** | [简体中文](README.zh-CN.md)
-```
-
-- Keep both files structurally aligned and self-contained. When updating one,
-  update the other or flag the stale one in the report — a silently outdated
-  translation is worse than none.
+Create a second language version only when requested or already part of the
+project. Keep the primary README in its audience's language, with symmetrical
+language links near the top of each version. Keep factual scope, install paths,
+badge scope notes, and links aligned; write naturally in each language rather
+than forcing identical sentence structures. When a translated README links to a
+product, live site, or documentation that only exists in another language, note
+that language expectation near the link. Report any translation left stale by
+the change; if the README opening materially drifts from the repository's About
+description, note the mismatch in delivery rather than editing remote settings
+without authorization.

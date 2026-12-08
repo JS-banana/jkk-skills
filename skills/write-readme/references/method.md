@@ -1,107 +1,115 @@
-# README Writing Method
+# Writing Method
 
-Use this file before creating, rewriting, or deeply reviewing a README.
+## Start With the Reader's Next Action
 
-## Core Standard
+Project technology is supporting evidence, not the primary layout selector.
+Decide who the README mainly serves and what they should be able to do next.
+Use the existing project and user request to infer this before asking questions.
 
-A good README is evidence-backed. It is not a generic marketing page and not a
-dump of every internal detail. It should let a new reader understand the project
-quickly, run the smallest useful path, and know where to go next.
+| Reader's intent | Useful leading content | Usually linked elsewhere |
+|---|---|---|
+| Try a finished app | What it helps with, real interface, download or live entry, essential compatibility | Source setup, architecture, release procedure |
+| Use a library or SDK | Concrete capability, supported install, smallest meaningful API example | Full API reference, advanced integration |
+| Run a CLI | The command's job, installation, first useful invocation and result | Exhaustive flags, completion, uncommon troubleshooting |
+| Self-host a service | What becomes available, prerequisites, deployment path, consequential data/auth constraints | Every environment option and operations procedure |
+| Explore research, data, or a collection | Subject, scope, status, how to navigate or reproduce what exists | Detailed methodology, individual entries |
+| Contribute across a repository | Project/package map and relevant development entry points | Per-package manuals and internal implementation detail |
 
-## Fact Collection
+These are priorities, not required sections or exclusive categories. For a
+public repository with a live app, tool, or showcase, default to a first-time
+visitor unless the repository clearly serves contributors or operators (for
+example, a desktop app before its first downloadable release, or an internal
+monorepo). Say what is available and provide that path; do not fabricate a
+consumer installation experience.
 
-Create a short working fact map before drafting:
+When another README the user or organization already accepts is available, treat
+it as the strongest cue for tone, density, and structure—prefer it over generic
+defaults while keeping every claim grounded in the current repository.
 
-| Fact | Preferred local sources |
-|------|-------------------------|
-| Name and package identity | README, package manifest, repository name |
-| Purpose and audience | Existing docs, source entry points, examples, user notes |
-| Runtime requirements | engines, pyproject, go.mod, Cargo.toml, Dockerfile, CI |
-| Install commands | manifest scripts, package manager files, docs, Docker files |
-| Usage commands | bin field, CLI entry, examples, tests, source entry points |
-| Configuration | env examples, config schemas, docs, code defaults |
-| Tests and checks | package scripts, Makefile, CI workflow files |
-| License | LICENSE file, manifest license field |
-| Visual assets | docs/assets, public assets, screenshots, demos |
-| Support channels | issues URL, discussions, docs, existing README |
+## Select Before Collecting Deeply
 
-If a fact cannot be traced to a local source or user statement, do not present it
-as true.
+Sketch the reading path before auditing every script and configuration file.
+Broad up-front inspection creates pressure to include verified internals simply
+because you spent effort checking them.
 
-## Scope Decisions
+For each candidate piece of information, ask:
 
-- **Create**: start from local evidence, then choose a shape from
-  `references/patterns.md`.
-- **Rewrite**: preserve correct existing facts and links; replace structure only
-  when the current README fails the five-second test or has stale/unsupported
-  claims.
-- **Improve**: edit the requested section and nearby dependencies only.
-- **Audit**: produce findings and recommendations first; no rewrite unless the
-  user asks.
+- Does it help this reader understand, decide, or start?
+- Is it already conveyed by the introduction, visual, or another paragraph?
+- Does it need to be visible here, or would a specific link serve better?
+- Would omitting or moving it hide a condition that changes the reader's decision?
 
-## Drafting Sequence
+When the user has not asked for a thorough manual, default to the smallest
+entrance that works: the core promise, one credible entry path, essential
+limitations, and appropriate support/license information.
 
-1. Opening: name, one-line value proposition, and credible proof or fastest
-   runnable example.
-2. Value: features or use cases expressed as concrete outcomes, not vague
-   adjectives.
-3. Quick start: the shortest locally supported path to useful output.
-4. Installation: prerequisites and alternate install methods only when they are
-   real.
-5. Usage: runnable examples with expected output when available.
-6. Configuration: table of real options, defaults, and examples.
-7. Development: setup, test, build, and release commands only when useful to
-   contributors.
-8. License/support: include only backed channels and files.
+When the primary reader is not a maintainer, internal verification scripts, CI
+sub-steps, build internals, and deployment mechanics belong in the codebase and
+workflows. Omitting them from the README is not losing information, and you do
+not need to create a new document merely to park them. Move extended user or
+contributor material to a fitting existing document when one exists, and create
+a new document only when the content genuinely merits one. Fix inbound links or
+heading references affected by a move.
 
-## Language
+Do not erase qualifications that keep a promise accurate: importing items and
+receiving completion updates, for example, do not by themselves justify claiming
+complete two-way sync.
 
-Match the repository's dominant documentation language. If source comments and
-existing docs are mixed, follow the existing README or user preference. For
-bilingual output, follow the Bilingual README section in
-`references/presentation.md` for file naming, the language switcher line, and
-keeping both files aligned and self-contained.
+## Verify Only What the Page Claims
 
-## Confirmation Gate
+Start with the existing README, related docs, manifests, license, source entry
+points, and assets needed by the planned reading path. Follow claims to their
+owners rather than reading the entire repository without a purpose.
 
-For new or full rewritten README files, present a preview and wait for explicit
-confirmation before writing unless the user already authorized direct edits.
-Small requested edits can be applied directly.
+For current download, package, or hosted-service claims, check the authoritative
+release or deployment source when available. A local package name does not prove
+publication; the default branch may be ahead of the downloadable app. For
+screenshots, compare the demonstrated version with what readers can obtain.
+Explain meaningful uncertainty in the delivery, and keep public wording within
+the evidence.
 
-## Anti-Hallucination Rules
+Do not execute installation, migrations, deployment, or destructive examples
+merely to validate documentation. Use existing safe checks and the user's
+scope; distinguish an inspected command from one actually run.
 
-- Do not infer package publication from a local package name.
-- Do not add npm, PyPI, crates.io, Docker Hub, download, star, coverage, or
-  social badges without evidence.
-- Do not create screenshots or demo links unless assets exist or the user asks
-  to make them.
-- Do not invent environment variables from names seen in code unless defaults or
-  docs show they are user-facing.
-- Do not add "Contributing welcome", support email, roadmap, benchmarks, or
-  governance sections without evidence.
-- Prefer a short "Not documented yet" finding in the report over confident
-  filler in the README.
+## Write in Reader Order
 
-## Validation
+Compose the opening around the concrete job, then choose what helps the reader
+trust and try it. A live link or download can be a finished app's quick start. A
+library may need a code example near the top. Installation and quick start need
+not be two separate sections when they describe the same path.
 
-When a README draft is available as a file, run:
+Use familiar, specific language. Explain a feature through what someone can do
+with it. Avoid internal status reports, generic promotional adjectives, and
+invented community or roadmap sections. Keep terminology consistent with the
+product. Match the user's requested language, otherwise the existing README.
 
-```bash
-python3 scripts/validate.py --readme README.md
-```
+Each paragraph should have one coherent purpose. Use lists for parallel choices
+or steps and tables for actual comparisons or compact reference maps; do not
+convert ordinary explanation into a feature inventory merely to look organized.
 
-The script reports two severities, both with line numbers:
+Examples of editorial decisions (adapt the purpose, not the wording):
 
-- `FAIL` is a defect to fix: unresolved template syntax in prose, a broken
-  relative reference, a badge with an unresolved owner/repo, no single H1,
-  fenced blocks without a language, or mixed badge styles.
-- `WARN` needs your judgment and is not automatically a defect. Tokens such as
-  `OWNER`, `REPO`, `TODO`, and `{{var}}` are legitimate when they are a
-  documented environment variable, a real Roadmap heading, or template syntax
-  the README is explaining. Read the quoted line, then either fix it or state in
-  the report why it is intended.
+- A published app: lead with the live entry or download and a real use scene.
+  Put compiler or release setup in development docs rather than making it the
+  default installation.
+- A library: show a verified minimal call instead of replacing the useful API
+  example with a decorative hero or product slogan.
+- A short launch caveat: "If the system blocks the first launch, see installation
+  help" can link to the full explanation. One sentence does not benefit from a
+  disclosure widget. Keep a consequential prerequisite directly visible.
 
-Do not "fix" a warning by deleting content the README meant to document.
+## Interpret Feedback Before Editing
 
-Use the script for deterministic checks. Use `references/review-rubric.md` for
-judgment calls such as value clarity, audience fit, and example usefulness.
+"Too repetitive" calls for choosing which occurrence does the job best, not
+merely shortening every occurrence. "Too dense" may require separating topics,
+reducing emphasis and links, or shortening a heading; fewer words crammed into
+one paragraph can make it worse. "Too much like a manual" calls for changing
+content priority and cutting or moving internal detail, not decorating the same
+instructions.
+
+Identify what the user accepted, what failed, and what the next revision should
+make observable. Apply a local edit for a local issue. For composition feedback,
+review the related region as a whole and remove obsolete compensations, such as
+an unnecessary table or disclosure. Reinspect the affected rendering instead of
+repeating checks unrelated to the change.

@@ -1,62 +1,35 @@
 # Badge Rules
 
-Badges are status claims. Add them only when the repository or user provides
-evidence.
+A badge should communicate useful, verifiable information. Its existence is not
+proof that the underlying claim is current. Omit unsupported or distracting
+badges rather than filling a row.
 
-## Evidence Requirements
+| Claim | Evidence to check |
+|---|---|
+| CI status | Actual workflow, repository identity, and intended branch |
+| License | License file and scope boundaries; if it covers only part of the repo (e.g., code vs content/assets), reflect that scope in the badge label and license text |
+| Supported runtime | Declared requirements and relevant compatibility evidence |
+| Published version or image | Authoritative registry/release entry for this project |
+| Coverage | Actual report/service and its project/branch configuration |
+| Downloads, stars, contributors | Correct public project identity and live source |
+| Security or other quality status | The named service's real assessment and scope |
 
-| Badge type | Evidence required |
-|------------|-------------------|
-| GitHub Actions | `.github/workflows/*.yml` plus known owner/repo remote |
-| License | `LICENSE` file or manifest license field |
-| Runtime version | engines, `requires-python`, `go.mod`, `rust-toolchain`, CI matrix |
-| Package version | Existing published package evidence or user confirmation |
-| Coverage | Existing coverage service config or existing badge |
-| Docker image | Docker Hub/GHCR evidence or user confirmation |
-| Downloads/stars/social | Public repository/package evidence or user request |
-| Security/scorecard | Existing config or user request for public repo |
+Local package metadata alone does not prove publication. A user's request to
+add a badge authorizes the work, not a fabricated result. Use dynamic status
+sources when appropriate; do not encode a static passing percentage or security
+claim without evidence.
 
-When evidence is missing, omit the badge and mention the missing evidence in the
-review report if it matters.
+Group useful badges near the title and keep them visually subordinate to the
+project's purpose and primary action. Prefer consistent sizes and treatment;
+a deliberate variation may be reasonable and is a visual review decision, not
+a broken README. Use color and recognizable logos legibly without implying
+unverified status.
 
-## Style Consistency
+Stars, sponsor panels, and contributor walls are optional even for public
+community projects. Include them only when real and relevant to the reader;
+choosing one does not require adding the others.
 
-- Pick one shields.io `style` for the whole README — `flat` (default),
-  `flat-square`, or `for-the-badge` — and never mix styles in one file.
-- `for-the-badge` only suits a centered hero header; badges inside body
-  sections stay `flat`/`flat-square`.
-- Add `logo=` only for recognizable brands, and keep `logoColor` legible
-  against the badge color.
-- Color carries meaning: green for passing/stable, blue/gray for neutral
-  information, red only for real failure states — never decoratively.
-
-## Placement
-
-- Put badges near the title or centered header.
-- Use 0-5 badges for most projects. The badge-wall register (10+ badges grouped
-  into rows with `<br/>`) is legitimate only as part of the full
-  community-product style — see Two Legitimate Styles in
-  `references/presentation.md`.
-- Prefer useful operational badges over decorative badges.
-- Keep style consistent.
-
-Recommended order when all are backed:
-
-1. CI/build/test status
-2. Coverage or quality gate
-3. Package/runtime version
-4. License
-5. Downloads or stars
-
-## Common Badge Sources
-
-Use only after substituting known owner/repo/package values:
-
-```markdown
-[![Tests](https://github.com/OWNER/REPO/actions/workflows/test.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/test.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-```
-
-Do not leave `OWNER`, `REPO`, `{owner}`, `{repo}`, `user/repo`, or similar
-placeholders in generated README output.
+Verify each badge image and destination. Use real owner, repository, workflow,
+package, and branch values. Reference-style links can keep a busy badge row
+maintainable, but are not needed for a sparse header. Avoid presenting copied
+example URLs as ready-to-use project facts.
