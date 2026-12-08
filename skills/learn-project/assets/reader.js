@@ -639,7 +639,7 @@
   function buildSearchIndex() {
     const entries = [];
     views.forEach(view => {
-      queryAll('h1, h2, h3, p', view).forEach(element => {
+      queryAll('h1, h2, h3, p, dd, .branches strong, .relationships .edge-label', view).forEach(element => {
         if (element.closest('code, pre, .evidence')) return;
         const snippet = searchText(element);
         if (!snippet) return;

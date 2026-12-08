@@ -24,33 +24,6 @@ Run this workflow only when the user explicitly invokes this skill. Names:
 `$learn-project`, `/learn-project`. Asking to explain a repo, read the codebase,
 or understand a project in passing is not enough.
 
-## What this produces
-
-One UTF-8 JSON study file is the source of truth for both outputs. Author it
-against [the study format](references/study-format.md); that schema is required,
-not optional. Then render it:
-
-```bash
-python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --check
-python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --output <out>/study.html
-```
-
-Resolve `SKILL_DIR` to the installed directory containing this `SKILL.md`;
-`references/`, `scripts/` and `assets/` are its children. Never assume the
-working directory is the skill directory. Python 3.10+ and the standard library
-are the only requirements.
-
-The second command writes `study.html` **and** `study.md` beside it, replacing
-each file individually, so a partial failure is possible: confirm both files
-exist and are non-empty before reporting delivery. Keep the JSON with them. A
-`--check` pass proves the contract only — it never opens the studied source, and
-it reports a layout note when the overview diagram is too wide to fit the
-reading column.
-
-Name and place the study `<output-dir>/<project-slug>.study.json`, preferring a
-stable directory outside the studied checkout unless the user specifies a
-destination, and report all three absolute paths in your final message.
-
 ## Start at the depth the user needs
 
 Infer the project, learning question, desired depth, and existing understanding
@@ -66,9 +39,8 @@ materially change what you investigate; do not ask the user to select a mode.
   the current task. Do not stop at an overview to request another instruction.
 
 These are depth decisions within one workflow, not fixed report templates.
-Read [the worked example](references/worked-example.md) when an example of the
-transition from orientation to mechanism explanation would help calibrate the
-work; it is not a required read for every project.
+Read [the worked example](references/worked-example.md) only when calibrating
+the transition from orientation to mechanism explanation.
 
 ## Establish the material you can actually study
 
@@ -98,18 +70,14 @@ their relationships, important data or state, and external dependencies.
 Directories are navigation clues, not proof of architectural boundaries.
 
 Choose a representative user action or transformation and follow it far enough
-to check the map. In a library this may start at an exported API and an example;
-in a CLI at command dispatch; in an application at a request or event; in a
-compiler at a transformation pipeline; in a skill or plugin at discovery and
-execution conventions. Let the project's own concepts determine the structure.
-Do not invent services, storage, deployment layers, or a single linear path to
-fit a familiar architecture.
+to check the map. Let the project's own concepts determine the structure; do not
+invent services, storage, deployment layers, or a single linear path to fit a
+familiar architecture.
 
 Keep the first explanation selective: main responsibilities, their cooperation,
-and reading entry points that say what the reader will learn. Choose deeper
-questions from actual behavior and the user's interests. Defer secondary features
-and incidental implementation details until they serve a question; orientation
-does not require inspecting every module or branch.
+and reading entry points that say what the reader will learn. Defer secondary
+features and incidental implementation details until they serve a question;
+orientation does not require inspecting every module or branch.
 
 ## Follow the question into the implementation
 
@@ -151,69 +119,66 @@ and the task permits it. Inspect the command and its effects first; starting the
 whole project is not a prerequisite. State the remaining gap when decisive
 execution or source is unavailable.
 
-## Teach the result and leave a useful next step
+## Teach, continue, and keep IDs stable
 
 Lead with the answer at the requested depth. Introduce project-specific concepts
-before using them to explain the flow. Organize the first reading around a user
-action and its result before introducing the names of all subsystems. Keep short
-navigation labels distinct from full technical titles. Connect the concrete problem, mechanism,
-and conditions in readable prose; use a small trace, example, table, or diagram
-when it makes the relationship easier to understand. Build visuals from the same
-checked facts as the explanation, preserving important branches and uncertainty.
+before using them to explain the flow. Place useful revision-pinned source links
+beside the explanation; avoid directory inventories or citation ledgers. When
+reusing an idea elsewhere, explain the problem it solves, the constraint that
+makes it work, its cost, and when that constraint changes.
 
-Place useful source links beside the explanation. Prefer revision-pinned links
-for verified committed source, or accurate local file/symbol locations for local
-material. Avoid a directory inventory or citation ledger that leaves the user
-to reconstruct the mechanism themselves. Do not impose a node count, word count,
-fixed set of headings, or exhaustive checklist on every answer.
+Stop expanding when another pass would repeat known material. If a decisive gap
+requires unavailable code, access, or execution, identify that gap and what
+would resolve it.
 
-When the user wants to reuse an idea, explain the problem it addresses, the
-constraint that makes it work, its cost, and when that constraint changes in a
-new setting. Separate an illustrative adaptation from behavior verified in the
-original project. Do not turn learning into an unsolicited rewrite or exercise.
-
-Finish an orientation when purpose, main responsibilities, representative
-cooperation, and useful reading routes are clear. Finish an investigation when
-the target behavior and its important conditions can be explained continuously,
-and consequential claims have evidence or explicit limits. Stop expanding when
-another pass would repeat known material. If a decisive gap requires unavailable
-code, access, or execution, identify that gap and what would resolve it.
-
-For continuing work, reuse evidence that still matches the project and revision;
-refresh what changed or what the new question depends on. If a new finding
-corrects an earlier statement, name the correction and its consequence. Do not
-repeat an entire overview unless the changed understanding warrants it. Without
-prior context, locate the existing study in this order: a path given earlier in
-the conversation, then a path in the user's request, then ask the user. If none
-exists, say so and start a new study; never claim to have updated a study you
-did not open.
+For continuing work on an existing study:
+- Locate the existing study in this order: path given earlier in conversation,
+  path in the user's request, or ask the user. Never claim to have updated a
+  study you did not open.
+- **Inspect with `jq` projections** (e.g. `mechanisms`, `next`, `project.revision`)
+  rather than reading `study.html` or re-reading the entire `study.md`. Patch
+  the existing `study.json` selectively instead of rewriting a 100 KB+ JSON from
+  scratch.
+- **Keep published IDs stable.** Once `mechanisms[].id`, `steps[].id`, or
+  `evidence[].id` appear in deep links, browser reading state, or host wiki
+  indexes (`repo#id`), do not rename them.
+- Reuse evidence that still matches the project and revision; refresh what
+  changed. If a new finding corrects an earlier statement, name the correction
+  and its consequence.
 
 ## Deliver a browser-readable study
 
-For a project overview or substantive investigation, deliver the Skill's own
-interactive HTML reader. Read [the reading-page guide](references/reading-page.md)
-when preparing it; the bundled renderer and assets are part of this Skill.
-The page connects a selective overview to question-driven mechanisms, individual
-implementation steps, conditions, and source evidence. Keep the answer visible
-before the reader needs to interact. Short clarifications can stay in conversation;
-follow an explicit text-only preference.
+For a project overview or substantive investigation, author one UTF-8 JSON file
+against [the study format](references/study-format.md) (required) and read
+[the reading-page guide](references/reading-page.md) before rendering. Short
+clarifications can stay in conversation; follow an explicit text-only preference.
 
-Make the main cooperation visible in a directed system overview. Pair decisive
-source excerpts with a reading goal and separate line-range notes; preserve
-original source text.
+**Destination & naming**: if the host project declares an output path in its
+schema (e.g. `knowledge/study/<repo>/study.json`), follow the host convention.
+Otherwise place files in `<output-dir>/<project-slug>/study.{json,html,md}`
+outside the studied checkout.
 
-After investigating, author one study data file using
-[the study format](references/study-format.md). Generate both HTML and a portable
-Markdown export from it as described in
-[What this produces](#what-this-produces). Update that same data and regenerate
-after substantive follow-ups.
-Do not maintain a competing hand-written report or substitute format completion
-for missing research. Empty optional areas are preferable to invented content.
+Resolve `SKILL_DIR` to the installed directory containing this `SKILL.md`
+(never assume `cwd` is `SKILL_DIR`). Run with Python 3.10+ (stdlib only):
 
-Use the bundled renderer with Python 3.10+; the generated page needs no server,
-network, package installation or other Skill. If rendering is unavailable, return
-the readable findings and state the delivery limitation. Do not claim an artifact
-exists until it has been generated. Inspect the page with available browser tools,
-including the path from overview to mechanism to source; distinguish that check
-from verification of the project's behavior. Finish with the HTML link and a
-short answer or update, not a duplicate of the whole study.
+```bash
+python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --check --source-root <repo-dir>
+python3 "$SKILL_DIR/scripts/render.py" <out>/study.json --output <out>/study.html
+```
+
+- Pass `--source-root <repo-dir>` whenever the studied checkout is local so
+  evidence paths, line bounds, and exact excerpts are mechanically verified
+  against source (never hand-edit generated `study.md` or `study.html`).
+- `--check` also flags URL `#L`/commit mismatches, orphan evidence, and
+  overview layout notes (width or residual label overlap). Passing `--check`
+  verifies contract and excerpt text, not semantic truth of explanations.
+- The second command writes `study.html` and `study.md` beside it; confirm both
+  exist and are non-empty, keep `study.json` alongside them, and report all
+  three absolute paths in the final message.
+- Update that same `study.json` and regenerate after substantive follow-ups.
+  Do not maintain a competing hand-written report, invent content to fill
+  optional fields, or claim an artifact exists until generated.
+- When browser tools are available, inspect the rendered HTML path from overview
+  to mechanism to source; distinguish visual/interaction checks from behavioral
+  verification of the target project. Finish with the HTML link and a concise
+  summary, not a duplicate of the whole study.

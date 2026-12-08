@@ -49,6 +49,9 @@ _LANGUAGE_ALIASES = {
     # JSON.  JSONC comments are safe to colour with the JSON lexer too.
     "json": "json",
     "jsonc": "json",
+    # Go
+    "go": "go",
+    "golang": "go",
     # Explicit plain text aliases
     "plain": "plain",
     "text": "plain",
@@ -99,6 +102,12 @@ _KEYWORDS = {
         "source", "then", "time", "typeset", "unalias", "unset", "until", "while",
     },
     "json": set(),
+    "go": {
+        "break", "case", "chan", "const", "continue", "default", "defer", "else",
+        "fallthrough", "for", "func", "go", "goto", "if", "import", "interface",
+        "map", "package", "range", "return", "select", "struct", "switch", "type",
+        "var",
+    },
 }
 
 _BUILTINS = {
@@ -108,6 +117,13 @@ _BUILTINS = {
     "python": {"__import__", "abs", "all", "any", "bool", "dict", "enumerate", "float", "isinstance", "len", "list", "map", "max", "min", "open", "print", "range", "repr", "set", "sorted", "str", "sum", "tuple", "type", "zip"},
     "shell": {"cd", "echo", "exec", "exit", "printf", "pwd", "read", "test", "trap", "wait"},
     "json": set(),
+    "go": {
+        "any", "append", "bool", "byte", "cap", "close", "comparable", "complex",
+        "copy", "delete", "error", "float32", "float64", "imag", "int", "int8",
+        "int16", "int32", "int64", "iota", "len", "make", "new", "panic", "print",
+        "println", "real", "recover", "rune", "string", "uint", "uint8", "uint16",
+        "uint32", "uint64", "uintptr",
+    },
 }
 
 _BOOLEAN_WORDS = {
@@ -117,6 +133,7 @@ _BOOLEAN_WORDS = {
     "python": {"True", "False"},
     "shell": {"true", "false"},
     "json": {"true", "false"},
+    "go": {"true", "false"},
 }
 
 _NULL_WORDS = {
@@ -126,9 +143,10 @@ _NULL_WORDS = {
     "python": {"None"},
     "shell": {"null"},
     "json": {"null"},
+    "go": {"nil"},
 }
 
-_BLOCK_COMMENT_LANGUAGES = {"kotlin", "javascript", "typescript", "json"}
+_BLOCK_COMMENT_LANGUAGES = {"kotlin", "javascript", "typescript", "json", "go"}
 _SLASH_COMMENT_LANGUAGES = _BLOCK_COMMENT_LANGUAGES
 _HASH_COMMENT_LANGUAGES = {"python", "shell"}
 
@@ -365,7 +383,7 @@ class _Lexer:
                 quote_index = index + prefix_length
             elif self._string_allowed(line[index]):
                 delimiter = line[index]
-                raw = False
+                raw = self.language == "go" and delimiter == "`"
                 if self.language in {"python", "kotlin"} and line.startswith(delimiter * 3, index):
                     delimiter = delimiter * 3
                     raw = self.language == "kotlin"
@@ -472,7 +490,7 @@ def highlight_lines(excerpt: str, language: str | None = None) -> list[str]:
     if not isinstance(excerpt, str):
         raise TypeError("excerpt must be a string")
     canonical = _normalise_language(language) or "plain"
-    rows = excerpt.splitlines()
+    rows = re.split(r"\r\n|\n", excerpt[:-2] if excerpt.endswith("\r\n") else excerpt[:-1] if excerpt.endswith("\n") else excerpt) if excerpt else []
     if canonical == "plain":
         return [_escaped(row) for row in rows]
     lexer = _Lexer(canonical)

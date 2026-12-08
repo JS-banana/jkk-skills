@@ -20,79 +20,62 @@ Source details expand beside the explanation instead of replacing it.
 A system map answers where responsibilities live and how they connect. Use
 explicit groups for real runtime or ownership boundaries; put protocols on the
 relationships when they describe communication rather than a component. Separate
-startup from request execution, and local state from external services. The renderer
-shows a directed SVG overview with authored labels and can focus one node's direct connections.
-Keep one central collaboration path readable before auxiliary startup and state flows.
-A task selector may highlight existing edges with local step numbers; do not number
-the complete architecture as if it were one global execution sequence.
-Use diagram captions and expand responsibilities and evidence on demand.
-It does not infer topology or turn adjacent cards into a runtime sequence.
+startup from request execution, and local state from external services. The
+renderer shows a directed SVG overview with authored labels, automatic label
+avoidance, and focus-on-click for one node's direct connections. Keep one
+central collaboration path readable before auxiliary startup and state flows.
+A task selector may highlight existing edges with local step numbers; do not
+number the complete architecture as if it were one global execution sequence.
+Use concise `diagram_label` text on dense edges and expand full relationship
+labels and evidence on demand.
 
 When useful, add one concrete task journey connecting the overview to mechanisms.
-Track the input, the participating components, an observable result, and a decisive
-failure or branch. A source-based walkthrough must not claim to be an executed run.
-Do not force every project into an application/server/database template.
+Track the input, the participating components, an observable result, and a
+decisive failure or branch. A source-based walkthrough must not claim to be an
+executed run. Do not force every project into an application/server/database
+template.
 
 ## Bind explanation to evidence
 
 A source record must support the nearby claim, not merely mention its subsystem.
-For a consequential connection, inspect caller, registration/assembly, callee and
-important guards. Reusing an import block for several mechanisms is not evidence
-of those mechanisms. Keep measured numbers, guarantees and author intent only when
-the associated evidence establishes them; otherwise narrow or label the claim.
-For decisive excerpts, add a reading goal and a few line-range notes explaining
-guards, state, or failure behavior. Keep notes separate from the exact source;
-never inject AI comments into an excerpt presented as original code.
-Lexical syntax colors and focus-line emphasis serve different purposes.
-Exact excerpts do not establish semantic coverage. Reader confidence comes from
-this reasoning, not the count of green source badges.
+For a consequential connection, inspect caller, registration/assembly, callee
+and important guards. Reusing an import block for several mechanisms is not
+evidence of those mechanisms. Keep measured numbers, guarantees and author
+intent only when the associated evidence establishes them; otherwise narrow or
+label the claim. For decisive excerpts, add a reading goal and a few line-range
+notes explaining guards, state, or failure behavior. Keep notes separate from
+the exact source; never inject AI comments into an excerpt presented as original
+code. Exact excerpts do not establish semantic coverage. Reader confidence comes
+from this reasoning, not the count of green source badges.
 
-Use explicit inline code for symbols and commands, emphasis for a small number of
-key distinctions, and term references for concepts that need a short local explanation.
-Do not classify arbitrary English words as code or color every acronym. Read
-[study-format.md](study-format.md) for the additive version-1 fields and safe grammar.
-Keep omitted optional content empty rather than inventing it.
+Use explicit inline code for symbols and commands, emphasis for a small number
+of key distinctions, and term references for concepts that need a short local
+explanation. Do not classify arbitrary English words as code or color every
+acronym. Read [study-format.md](study-format.md) for the additive version-1
+fields and safe grammar. Keep omitted optional content empty rather than
+inventing it.
 
 ## Render and inspect
 
-Resolve `SKILL_DIR` to the installed directory containing `SKILL.md`
-(`references/`, `scripts/` and `assets/` are its children). The two commands and
-the output convention are in [What this produces](../SKILL.md#what-this-produces);
-use Python 3.10+ and absolute paths derived from `SKILL_DIR`.
-
-The renderer needs only the standard library. The single HTML has no network,
-server, CDN, package, or other Skill dependency. Keep JSON with the outputs and
-regenerate after corrections. Optional frontmatter is authored in JSON, not added
-to generated Markdown by hand. Files are replaced individually, not as a multi-file
-transaction; confirm both `study.html` and `study.md` exist and are non-empty
-before reporting success.
+Follow the commands and destination rules in
+[Deliver a browser-readable study](../SKILL.md#deliver-a-browser-readable-study).
+Keep JSON with the outputs, author optional `frontmatter` in JSON (never hand-edit
+generated Markdown), and regenerate after corrections.
 
 The overview diagram is never scaled below its designed size — a diagram wider
 than the reading column scrolls instead, so its 12px edge labels stay legible.
-When `--check` prints a layout note, narrow the diagram with `overview.groups`,
-explicit `nodes[].position`, or fewer nodes rather than accepting the scroll.
+When `--check` reports a layout note (excess width or residual edge-label
+overlap), shorten `diagram_label`, group nodes, or adjust `nodes[].position`.
 
-The validator checks structure, IDs, links, safe escaping, and excerpt line counts.
-It does not inspect repositories or verify the truth of conclusions. Independently
-check exact excerpts against the stated revision and reopen decisive supporting code.
-
-Inspect a realistic desktop journey with actual long content: overview → mechanism
-→ term → source → return → another step. Check readable line lengths, labeled map
-relations, code overflow, visible focus, browser Back and direct deep links. Search
-must reach hidden chapters as well as the current view, including a symbol found
-only in an excerpt and text found only in a line-range note. Check that repeated
-evidence does not flood results, snippets show the hit, and selection opens the
-right disclosure and source line. Browser Back and reopening a source deep link
-must retain a usable destination. Test manual read/question
-state and explicit resume after reopening; scrolling is not evidence of understanding.
-Content changes must not silently preserve a stale read status. When storage or
-clipboard is unavailable, reading must continue and copy failure must be visible.
-
-Use a second, differently shaped study to catch project-specific assumptions.
-Check no-JavaScript sequential reading and printing with all evidence expanded.
-Distinguish interaction checks from target-project runtime tests or comprehensive
-accessibility acceptance. Narrow screens may degrade gracefully; do not expand a
-user's desktop-only scope into mobile redesign.
+Before finishing a rendered study, verify:
+1. `--check --source-root <repo>` passes with zero source mismatches, and any
+   advisories (orphan evidence, URL `#L`/commit mismatch, layout overlaps) are
+   resolved or intentionally explained.
+2. Both `study.html` and `study.md` exist and are non-empty beside `study.json`.
+3. When browser tools are available, spot-check overview → mechanism → source
+   disclosure and diagram legibility; distinguish UI inspection from target
+   project runtime verification.
 
 Deliver the HTML link with a short substantive update and precise verification
-boundaries. Do not duplicate the whole study in chat or publish it merely to preview it.
+boundaries. Do not duplicate the whole study in chat or publish it merely to
+preview it.

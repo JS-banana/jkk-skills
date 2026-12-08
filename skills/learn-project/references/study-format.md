@@ -181,8 +181,8 @@ avoid line-by-line syntax translation. These are separate reading notes, never
 inserted into source text. Markdown retains them and copy excludes them.
 
 `language` accepts a nonempty language name. The highlighter recognizes `plain`,
-`kotlin`, `javascript`, `typescript`, `python`, `shell`, `json` and file-extension
-aliases such as `js` or `kt`. Otherwise infer it from the source path. An unknown
+`kotlin`, `javascript`, `typescript`, `python`, `shell`, `json`, `go` and file-extension
+aliases such as `js`, `kt` or `golang`. Otherwise infer it from the source path. An unknown
 explicit language preserves its display name and uses plain text; it never blocks
 a valid study or silently selects another language from the path. The bundled conservative
 lexer colors lexical tokens, not semantic symbols; unknown languages remain plain.

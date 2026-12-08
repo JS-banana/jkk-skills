@@ -8,16 +8,20 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 from urllib.parse import quote, urlsplit
 
-from architecture import COMFORTABLE_WIDTH, estimated_width, render_architecture
+from architecture import COMFORTABLE_WIDTH, estimated_width, layout_advisories, render_architecture
 from source_reading import highlight_lines, language_for
 from study_text import INLINE, term_ids, prose_values
 
 
 ROOT = Path(__file__).resolve().parents[1]
 ID = re.compile(r"[a-z][a-z0-9-]*\Z")
+REV_HEX = re.compile(r"\b([0-9a-f]{7,40})\b")
+URL_LINE_ANCHOR = re.compile(r"^L(\d+)(?:-L(\d+))?$")
+URL_BLOB_COMMIT = re.compile(r"/blob/([0-9a-f]{7,40})/")
 # Inline SVG favicon keeps the single-file promise: no external asset, no network.
 FAVICON = "data:image/svg+xml," + quote(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -36,7 +40,9 @@ LABELS = {
                print="Print / PDF", skip="Skip to content", relations="Authored relationships", open="Open source",
                implementation="Source inspected", docs="Documented intent", test="Test inspected",
                inference="Inference", execution="Executed check", artifact="Generated reading view · learn-project",
-               nojs="JavaScript is disabled. The complete study remains readable below.", step="Step"),
+               nojs="JavaScript is disabled. The complete study remains readable below.", step="Step",
+               groups="Boundaries", journey="Representative journey", nodes="Components", paths="Reading paths",
+               glossary="Glossary"),
     "zh-CN": dict(overview="项目总览", mechanisms="深入核心机制", scope="研究范围",
                   map="这些部分如何协作", map_hint="选择一个部分，查看职责、来源和相关机制。",
                   reading="沿着实现读下去", reading_hint="步骤组织阅读顺序；实际运行的转移条件见下方说明。",
@@ -47,8 +53,23 @@ LABELS = {
                   print="打印 / PDF", skip="跳到正文", relations="已梳理的关系", open="打开源码",
                   implementation="源码已阅读", docs="文档描述", test="测试已阅读",
                   inference="推断", execution="实际执行", artifact="项目学习页 · learn-project",
-                  nojs="JavaScript 已禁用，下方仍可阅读完整研究内容。", step="步骤"),
+                  nojs="JavaScript 已禁用，下方仍可阅读完整研究内容。", step="步骤",
+                  groups="边界与分层", journey="代表性任务路径", nodes="核心部分", paths="推荐阅读路径",
+                  glossary="术语随查"),
 }
+
+
+def split_source_lines(text):
+    """Split source/excerpt text on ``\\r\\n`` or ``\\n`` only (matching editors
+    and GitHub line numbers, not Unicode form-feed/paragraph separators),
+    ignoring a single trailing newline."""
+    if not text:
+        return []
+    if text.endswith("\r\n"):
+        text = text[:-2]
+    elif text.endswith("\n"):
+        text = text[:-1]
+    return re.split(r"\r\n|\n", text)
 
 
 def validate(data):
@@ -123,7 +144,7 @@ def validate(data):
             if (not isinstance(lines, list) or len(lines) != 2 or
                     any(type(n) is not int or n < 1 for n in lines) or lines[1] < lines[0]):
                 raise ValueError("evidence.lines: expected positive [start, end]")
-            if "excerpt" in source and len(source["excerpt"].splitlines()) != lines[1] - lines[0] + 1:
+            if "excerpt" in source and len(split_source_lines(source["excerpt"])) != lines[1] - lines[0] + 1:
                 raise ValueError(f"evidence {source['id']}: excerpt length does not match lines")
 
     for source in data["evidence"]:
@@ -245,6 +266,140 @@ def validate(data):
     return data
 
 
+def _extract_rev(revision_text):
+    m = REV_HEX.search(revision_text or "")
+    return m.group(1) if m else None
+
+
+def check_advisories(data):
+    """Non-fatal consistency checks that need no source checkout."""
+    notes = []
+    used = set()
+    overview = data["overview"]
+    for group in (overview["nodes"], overview["edges"], overview.get("journey", [])):
+        for item in group:
+            used.update(item.get("evidence", []))
+    for mechanism in data["mechanisms"]:
+        used.update(mechanism.get("evidence", []))
+        for step in mechanism["steps"]:
+            used.update(step.get("evidence", []))
+
+    study_rev = _extract_rev(data["project"].get("revision", ""))
+    for source in data["evidence"]:
+        eid = source["id"]
+        if eid not in used:
+            notes.append(f"Orphan evidence `{eid}` ({source['kind']}): not referenced by any node, edge, journey, mechanism, or step (invisible in HTML).")
+        if "url" in source:
+            parsed = urlsplit(source["url"])
+            m_line = URL_LINE_ANCHOR.match(parsed.fragment)
+            if m_line and "lines" in source:
+                u_start = int(m_line.group(1))
+                u_end = int(m_line.group(2) or u_start)
+                if [u_start, u_end] != source["lines"]:
+                    notes.append(f"URL anchor mismatch on `{eid}`: URL has #{parsed.fragment} but lines is {source['lines']}.")
+            m_commit = URL_BLOB_COMMIT.search(parsed.path)
+            if m_commit and study_rev:
+                u_rev = m_commit.group(1)
+                if not (u_rev.startswith(study_rev) or study_rev.startswith(u_rev)):
+                    notes.append(f"URL commit mismatch on `{eid}`: URL points to {u_rev[:10]} but project.revision is {study_rev[:10]}.")
+
+    terms = {item["id"]: item for item in data.get("terms", [])}
+    width, overlaps = layout_advisories(overview, terms)
+    if width > COMFORTABLE_WIDTH:
+        notes.append(
+            f"Layout note: the overview diagram is about {width}px wide. It will scroll "
+            f"horizontally and its labels will sit at the 12px legibility floor; consider "
+            f"groups, explicit positions, or splitting the diagram."
+        )
+    if overlaps:
+        notes.append(
+            f"Layout note: {overlaps} overview edge label(s) still overlap after avoidance; "
+            f"shorten `diagram_label` or adjust `nodes[].position`."
+        )
+    return notes
+
+
+def verify_sources(data, source_root):
+    """Read-only check of evidence paths, line ranges, and exact excerpts against ``source_root``.
+
+    Returns ``(errors, warnings)``. Never modifies either the study or the source checkout.
+    """
+    errors = []
+    warnings = []
+    root = Path(source_root).expanduser().resolve()
+    if not root.is_dir():
+        return [f"source-root is not a directory: {root}"], warnings
+
+    study_rev = _extract_rev(data["project"].get("revision", ""))
+    if (root / ".git").exists():
+        head_proc = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+        if head_proc.returncode == 0:
+            head = head_proc.stdout.strip()
+            if study_rev and not (head.startswith(study_rev) or study_rev.startswith(head)):
+                warnings.append(f"Source HEAD {head[:10]} differs from project.revision {study_rev[:10]}.")
+        status_proc = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True, check=False)
+        if status_proc.returncode == 0 and status_proc.stdout.strip():
+            warnings.append("Source checkout has uncommitted modifications (dirty working tree).")
+
+    file_cache = {}
+    for source in data["evidence"]:
+        eid = source["id"]
+        rel_path = source.get("path")
+        if not rel_path:
+            continue
+        target = root / rel_path
+        if rel_path not in file_cache:
+            if not target.is_file():
+                file_cache[rel_path] = None
+            else:
+                try:
+                    raw_bytes = target.read_bytes()
+                    file_cache[rel_path] = split_source_lines(raw_bytes.decode("utf-8"))
+                except (OSError, UnicodeDecodeError) as exc:
+                    file_cache[rel_path] = exc
+        cached = file_cache[rel_path]
+        if cached is None:
+            errors.append(f"evidence `{eid}`: path not found under source-root: {rel_path}")
+            continue
+        if isinstance(cached, Exception):
+            errors.append(f"evidence `{eid}`: unreadable source {rel_path}: {cached}")
+            continue
+
+        file_lines = cached
+        if "lines" not in source:
+            continue
+        start, end = source["lines"]
+        if end > len(file_lines):
+            errors.append(f"evidence `{eid}`: lines [{start}, {end}] exceed {rel_path} length ({len(file_lines)} lines)")
+            continue
+        if "excerpt" not in source:
+            continue
+
+        expected = split_source_lines(source["excerpt"])
+        actual = file_lines[start - 1:end]
+        if actual == expected:
+            continue
+
+        # Search for exact relocated match to give actionable shift advice.
+        span = len(expected)
+        relocated = None
+        for idx in range(0, len(file_lines) - span + 1):
+            if file_lines[idx:idx + span] == expected:
+                relocated = (idx + 1, idx + span)
+                break
+        if relocated is not None:
+            delta = relocated[0] - start
+            sign = "+" if delta > 0 else ""
+            hint = f"exact excerpt found at lines [{relocated[0]}, {relocated[1]}] ({sign}{delta}; shift annotations/focus_lines too)"
+        elif [l.strip() for l in actual] == [l.strip() for l in expected]:
+            hint = "content matches after stripping whitespace (indentation differs from source)"
+        else:
+            hint = "excerpt text does not match source lines"
+        errors.append(f"evidence `{eid}` ({rel_path}:{start}-{end}): {hint}")
+
+    return errors, warnings
+
+
 def render(data):
     e = lambda value: html.escape(str(value), quote=True)
     labels = LABELS[data["project"].get("language", "en")]
@@ -328,9 +483,6 @@ def render(data):
     project = data["project"]
     project_link = (f'<a class="project-name" href="{e(project["url"])}" target="_blank" rel="noopener noreferrer">{e(project["name"])}</a>'
                     if "url" in project else f'<span class="project-name">{e(project["name"])}</span>')
-    # The overview link uses the same number/title/state grid as mechanism
-    # links; a bare text node would land in the 26px number column and wrap
-    # one character per line.
     nav = (f'<a href="#overview" data-nav="overview"><span class="nav-number" aria-hidden="true"></span>'
            f'<span class="nav-title">{t("overview")}</span><span class="nav-state" aria-hidden="true"></span></a>')
     if data["mechanisms"]:
@@ -381,7 +533,7 @@ def render(data):
             facts = "".join(f'<div><dt>{t(key)}</dt><dd>{inline(step[key])}</dd></div>' for key in ("input", "output", "state") if key in step)
             branches = ""
             for branch in step.get("branches", []):
-                target = f'<a href="#mechanism/{mid}/step/{branch["target"]}">→ {e(next(s["title"] for s in mechanism["steps"] if s["id"] == branch["target"]))}</a>' if "target" in branch else ""
+                target = f'<a href="#mechanism/{mid}/step/{branch["target"]}">→ {e(step_titles[branch["target"]])}</a>' if "target" in branch else ""
                 branches += f'<li><strong>{inline(branch["condition"])}</strong><p>{inline(branch["effect"])}</p>{target}</li>'
                 destination = (f'<a href="#mechanism/{mid}/step/{branch["target"]}">{e(step_titles[branch["target"]])}</a>'
                                if "target" in branch else f'<span class="flow-terminal">{inline(branch["effect"])}</span>')
@@ -404,51 +556,81 @@ def render(data):
     dialogs = f'''<dialog id="search-dialog" aria-labelledby="search-title"><div class="dialog-header"><h2 id="search-title">{ui("搜索这份研究", "Search this study")}</h2><button type="button" data-close-search aria-label="{ui("关闭", "Close")}">×</button></div><label for="study-search">{ui("章节、概念或实现细节", "Chapters, concepts or implementation details")}</label><input id="study-search" type="search" autocomplete="off" placeholder="{ui("试试：上下文、ACP、错误", "Try: context, errors, protocol")}"><div class="search-results" aria-live="polite"></div></dialog><dialog id="term-dialog" aria-label="{ui("术语解释", "Term definition")}"><button type="button" data-close-term aria-label="{ui("关闭", "Close")}">×</button><div class="term-content"></div></dialog>'''
     css = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("assets/reader.css", "assets/architecture.css", "assets/source-reading.css", "assets/search.css"))
     js = (ROOT / "assets/reader.js").read_text(encoding="utf-8")
+    # Include study title in data-study-key so sub-studies of the same repo do not collide in localStorage.
+    study_key = f"{project.get('url', project['name'])}::{data['title']}"
     return f'''<!doctype html>
 <html lang="{e(project.get('language', 'en'))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(data['title'])} · learn-project</title><link rel="icon" href="{FAVICON}"><style>{css}</style></head>
-<body data-study-key="{e(project.get('url', project['name']))}" data-revision="{e(project['revision'])}"><a class="skip-link" href="#content">{t('skip')}</a><header class="topbar"><a class="brand" href="#overview"><span class="brand-mark">L</span>learn<span>project</span></a>{project_link}<button type="button" class="search-button">{ui("搜索", "Search")} <kbd>⌘ K</kbd></button><button class="print-button" type="button">{t('print')}</button></header>
+<body data-study-key="{e(study_key)}" data-revision="{e(project['revision'])}"><a class="skip-link" href="#content">{t('skip')}</a><header class="topbar"><a class="brand" href="#overview"><span class="brand-mark">L</span>learn<span>project</span></a>{project_link}<button type="button" class="search-button">{ui("搜索", "Search")} <kbd>⌘ K</kbd></button><button type="button" class="print-button">{t('print')}</button></header>
 <div class="reading-shell"><aside class="sidebar"><a class="resume-link" hidden href="#overview">{ui("继续阅读", "Continue reading")}</a><output class="reading-progress"></output><nav aria-label="{t('reading')}">{nav}</nav><div class="revision"><span>{e(project['revision'][:10])}</span></div></aside><main id="content" tabindex="-1"><noscript><p>{t('nojs')}</p></noscript>{sections}{glossary}<footer class="scope"><h2>{t('scope')}</h2><p>{e(project['scope'])}</p><small>{t('artifact')}</small></footer></main></div>{dialogs}<script>{js}</script></body></html>'''
 
 
 def markdown(data):
     """Generate the complete portable reading view from the same study."""
-    # Raw study text never becomes embedded HTML in the export.
-    escape_markdown = lambda text: re.sub(r"([\\`*_{}\[\]()#+!|>])", r"\\\1", html.escape(text, quote=False))
+    # Escape Markdown metacharacters outside intraword underscores so symbols
+    # like RETRIEVE_DRIVER remain searchable by plain grep.
+    def escape_markdown(text):
+        escaped = html.escape(text, quote=False)
+        escaped = re.sub(r"([\\`*{}[\]()#+!|>])", r"\\\1", escaped)
+        escaped = re.sub(r"(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])", r"\\_", escaped)
+        return escaped
+
+    def code_span(raw):
+        ticks = "`" * max(1, max((len(m[0]) + 1 for m in re.finditer(r"`+", raw)), default=1))
+        padded = f" {raw} " if raw.startswith("`") or raw.endswith("`") else raw
+        return f"{ticks}{padded}{ticks}"
+
     term_by_id = {term["id"]: term for term in data.get("terms", [])}
+
     def inline_markdown(value):
         parts, end = [], 0
         for match in INLINE.finditer(value):
             parts.append(escape_markdown(value[end:match.start()]))
             if match[1] is not None:
-                parts.append("`" + html.escape(match[1]) + "`")
+                parts.append(code_span(match[1]))
             elif match[2] is not None:
                 parts.append("**" + escape_markdown(match[2]) + "**")
             else:
                 parts.append(escape_markdown(match[4] or term_by_id[match[3]]["label"]))
             end = match.end()
         return "".join(parts) + escape_markdown(value[end:])
+
     labels = LABELS[data["project"].get("language", "en")]
     out = [f'# {escape_markdown(data["title"])}', inline_markdown(data["summary"])]
     if data["mechanisms"]:
         out += ["## 目录" if data["project"].get("language") == "zh-CN" else "## Contents"]
         out += ["\n".join(f'- [{escape_markdown(m.get("nav_title", m["title"]))}](#mechanism-{m["id"]})' for m in data["mechanisms"])]
-    out += [inline_markdown(p) for p in data["overview"]["body"]]
+
+    overview = data["overview"]
+    out += [f'## {labels["overview"]}']
+    out += [inline_markdown(p) for p in overview["body"]]
     refs = lambda ids: ", ".join(f'[{escape_markdown(ref)}](#evidence-{ref})' for ref in dict.fromkeys(ids))
-    for group in data["overview"].get("groups", []):
-        out += [f'### {escape_markdown(group["title"])}', inline_markdown(group.get("summary", ""))]
-    for item in data["overview"].get("journey", []):
-        out += [f'### {escape_markdown(item["title"])}', inline_markdown(item["body"]), refs(item.get("evidence", []))]
-    for node in data["overview"]["nodes"]:
-        out += [f'### {escape_markdown(node["title"])}', inline_markdown(node["summary"]), refs(node.get("evidence", []))]
-    # The portable export names relationships with the reader-facing node
-    # titles, matching the HTML. Internal ids never reach the reader.
-    node_titles = {node["id"]: node["title"] for node in data["overview"]["nodes"]}
-    for edge in data["overview"]["edges"]:
-        out += [escape_markdown(node_titles[edge["from"]]) + " — " + inline_markdown(edge["label"]) + " → " + escape_markdown(node_titles[edge["to"]]), refs(edge.get("evidence", []))]
-    for path in data["overview"].get("paths", []):
-        out += [f'### {escape_markdown(path["title"])}', inline_markdown(path["summary"])]
-        out += ["\n".join(f'{order}. {inline_markdown(data["overview"]["edges"][index]["label"])}' for order, index in enumerate(path["edges"], 1))]
+
+    if overview.get("groups"):
+        out += [f'### {labels["groups"]}']
+        for group in overview["groups"]:
+            out += [f'#### {escape_markdown(group["title"])}', inline_markdown(group.get("summary", ""))]
+    if overview.get("journey"):
+        out += [f'### {labels["journey"]}']
+        for item in overview["journey"]:
+            out += [f'#### {escape_markdown(item["title"])}', inline_markdown(item["body"]), refs(item.get("evidence", []))]
+    if overview["nodes"]:
+        out += [f'### {labels["nodes"]}']
+        for node in overview["nodes"]:
+            out += [f'#### {escape_markdown(node["title"])}', inline_markdown(node["summary"]), refs(node.get("evidence", []))]
+
+    node_titles = {node["id"]: node["title"] for node in overview["nodes"]}
+    if overview["edges"]:
+        out += [f'### {labels["relations"]}']
+        for edge in overview["edges"]:
+            out += [escape_markdown(node_titles[edge["from"]]) + " — " + inline_markdown(edge["label"]) + " → " + escape_markdown(node_titles[edge["to"]]), refs(edge.get("evidence", []))]
+    if overview.get("paths"):
+        out += [f'### {labels["paths"]}']
+        for path in overview["paths"]:
+            out += [f'#### {escape_markdown(path["title"])}', inline_markdown(path["summary"])]
+            out += ["\n".join(f'{order}. {inline_markdown(overview["edges"][index]["label"])}' for order, index in enumerate(path["edges"], 1))]
+
     for mechanism in data["mechanisms"]:
+        step_titles = {step["id"]: step["title"] for step in mechanism["steps"]}
         out += [f'<a id="mechanism-{mechanism["id"]}"></a>', f'## {escape_markdown(mechanism["title"])}', escape_markdown(mechanism["question"]), inline_markdown(mechanism["answer"])]
         for step in mechanism["steps"]:
             out += [f'### {escape_markdown(step["title"])}'] + [inline_markdown(p) for p in step["body"]]
@@ -456,15 +638,19 @@ def markdown(data):
                 if key in step:
                     out += [f'**{labels[key]}**: {inline_markdown(step[key])}']
             for branch in step.get("branches", []):
-                target = f' → {branch["target"]}' if "target" in branch else ""
+                target = f' → {escape_markdown(step_titles[branch["target"]])}' if "target" in branch else ""
                 out += [inline_markdown(branch["condition"]) + ": " + inline_markdown(branch["effect"]) + target]
             out += [refs(step.get("evidence", []))]
         for key in ("principle", "limits"):
             if mechanism.get(key):
                 out += [f'### {labels[key]}'] + [inline_markdown(p) for p in mechanism[key]]
         out += [refs(mechanism.get("evidence", []))]
-    for term in data.get("terms", []):
-        out += [f'### {escape_markdown(term["label"])}', escape_markdown(term["definition"])]
+
+    if data.get("terms"):
+        out += [f'## {labels["glossary"]}']
+        for term in data["terms"]:
+            out += [f'### {escape_markdown(term["label"])}', escape_markdown(term["definition"])]
+
     out += [f'## {labels["next"]}'] + [inline_markdown(p) for p in data["next"]]
     out += [f'## {labels["scope"]}', escape_markdown(data["project"]["revision"]), escape_markdown(data["project"]["scope"])]
     out += [f'## {labels["sources"]}']
@@ -482,6 +668,7 @@ def markdown(data):
             out += [f'{fence}\n{source["excerpt"]}\n{fence}']
             for annotation in source.get("annotations", []):
                 out += [f'L{annotation["lines"][0]}–{annotation["lines"][1]} · ' + inline_markdown(annotation["body"])]
+
     frontmatter = ""
     if data.get("frontmatter"):
         frontmatter = "---\n" + "\n".join(f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in data["frontmatter"].items()) + "\n---\n\n"
@@ -506,20 +693,38 @@ def main():
     parser.add_argument("study", type=Path)
     parser.add_argument("--output", "-o", type=Path, help="HTML output; Markdown is written beside it")
     parser.add_argument("--check", action="store_true", help="Validate the data contract without writing")
+    parser.add_argument("--source-root", type=Path, default=None,
+                        help="Read-only source checkout to verify evidence paths, line ranges, and exact excerpts")
     args = parser.parse_args()
     try:
         data = validate(json.loads(args.study.read_text(encoding="utf-8")))
-        width = estimated_width(data["overview"])
-        note = ""
-        if width > COMFORTABLE_WIDTH:
-            note = (f"Layout note: the overview diagram is about {width}px wide. It will scroll "
-                    f"horizontally and its labels will sit at the 12px legibility floor; consider "
-                    f"groups, explicit positions, or splitting the diagram.")
+        notes = check_advisories(data)
+        source_errors = []
+        source_warnings = []
+        if args.source_root is not None:
+            source_errors, source_warnings = verify_sources(data, args.source_root)
+            notes.extend(f"Source warning: {w}" for w in source_warnings)
+
         if args.check:
-            print("Study format valid. Research claims and source contents are not verified.")
-            if note:
-                print(note)
+            if source_errors:
+                for err in source_errors:
+                    print(f"Source mismatch: {err}")
+                for n in notes:
+                    print(n)
+                parser.exit(1, f"Study source check failed ({len(source_errors)} mismatch(es)).\n")
+            if args.source_root is not None:
+                print("Study format and source excerpts verified.")
+            else:
+                print("Study format valid. Research claims and source contents are not verified.")
+            for n in notes:
+                print(n)
             return
+
+        if source_errors:
+            for err in source_errors:
+                print(f"Source mismatch: {err}")
+            parser.exit(1, f"Study source check failed ({len(source_errors)} mismatch(es)); aborted render.\n")
+
         if args.output is None or args.output.suffix.lower() != ".html":
             raise ValueError("--output must be an .html path")
         md_path = args.output.with_suffix(".md")
@@ -531,8 +736,8 @@ def main():
         write_atomic(md_path, text)
         write_atomic(args.output, page)
         print(f"HTML: {args.output.resolve()}\nMarkdown: {md_path.resolve()}")
-        if note:
-            print(note)
+        for n in notes:
+            print(n)
     except (ValueError, OSError, TypeError) as error:
         parser.exit(1, f"Study error: {error}\n")
 

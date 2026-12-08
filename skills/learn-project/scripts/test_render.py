@@ -190,15 +190,128 @@ class StudyRenderingTests(unittest.TestCase):
                     self.assertNotIn('<img>', actual)
 
     def test_unknown_language_is_readable_and_keeps_its_name(self):
-        self.study["evidence"] = [{"id": "source", "label": "Source", "kind": "implementation", "supports": "A function", "language": "go", "excerpt": "func main() {}"}]
+        self.study["evidence"] = [{"id": "source", "label": "Source", "kind": "implementation", "supports": "A function", "language": "elixir", "excerpt": "def main, do: :ok"}]
         self.study["overview"]["nodes"] = [{"id": "entry", "title": "Entry", "summary": "Input", "evidence": ["source"]}]
         page = render.render(render.validate(self.study))
-        self.assertIn('go · Plain text fallback', page)
-        self.assertIn('func main() {}', page)
+        self.assertIn('elixir · Plain text fallback', page)
+        self.assertIn('def main, do: :ok', page)
         for invalid in ([], None, " "):
             self.study["evidence"][0]["language"] = invalid
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 render.validate(self.study)
+
+    def test_go_highlighting_handles_raw_backtick_strings_nil_and_exported_names(self):
+        from source_reading import highlight_lines
+        class Text(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.parts = []
+            def handle_data(self, data):
+                self.parts.append(data)
+        excerpt = 'func ServeHTTP(p string) error {\n\tdir := `C:\\dir\\`\n\treturn nil\n}'
+        lines = highlight_lines(excerpt, "go")
+        self.assertEqual(len(lines), 4)
+        self.assertIn('<span class="token keyword">func</span>', lines[0])
+        self.assertNotIn('class="token class-name">ServeHTTP', lines[0])
+        # Raw backtick ending with backslash must close on line 2, not leak into line 3.
+        self.assertIn('<span class="token keyword">return</span>', lines[2])
+        self.assertIn('<span class="token null">nil</span>', lines[2])
+        for actual, expected in zip(lines, excerpt.splitlines()):
+            parser = Text()
+            parser.feed(actual)
+            self.assertEqual("".join(parser.parts), expected)
+
+    def test_check_advisories_catches_url_anchor_commit_and_orphan_evidence(self):
+        self.study["project"]["revision"] = "872ad960de7ec172591f7e1952f7849229f94521 (main)"
+        self.study["evidence"] = [
+            {"id": "used", "label": "Used", "kind": "implementation", "supports": "S",
+             "path": "a.py", "lines": [10, 12],
+             "url": "https://github.com/org/repo/blob/1111111111111111111111111111111111111111/a.py#L10-L15"},
+            {"id": "orphan", "label": "Orphan", "kind": "execution", "supports": "Ran it"},
+        ]
+        self.study["overview"]["nodes"] = [{"id": "n", "title": "N", "summary": "S", "evidence": ["used"]}]
+        notes = render.check_advisories(render.validate(self.study))
+        joined = "\n".join(notes)
+        self.assertIn("Orphan evidence `orphan`", joined)
+        self.assertIn("URL anchor mismatch on `used`", joined)
+        self.assertIn("URL commit mismatch on `used`", joined)
+
+    def test_source_root_verifies_excerpts_trailing_newlines_shifts_and_indentation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src_root = Path(folder) / "src"
+            src_root.mkdir()
+            (src_root / "app.py").write_text("line1\nline2\n  indented\nline4\n", encoding="utf-8")
+            self.study["evidence"] = [
+                {"id": "ok-trailing", "label": "OK", "kind": "implementation", "supports": "S",
+                 "path": "app.py", "lines": [1, 2], "excerpt": "line1\nline2\n"},
+                {"id": "shifted", "label": "Shift", "kind": "implementation", "supports": "S",
+                 "path": "app.py", "lines": [1, 2], "excerpt": "line2\n  indented"},
+                {"id": "bad-indent", "label": "Indent", "kind": "implementation", "supports": "S",
+                 "path": "app.py", "lines": [3, 3], "excerpt": "    indented"},
+            ]
+            self.study["overview"]["nodes"] = [
+                {"id": "n", "title": "N", "summary": "S", "evidence": ["ok-trailing", "shifted", "bad-indent"]}
+            ]
+            errors, _ = render.verify_sources(render.validate(self.study), src_root)
+            self.assertEqual(len(errors), 2, errors)
+            self.assertTrue(any("`shifted`" in e and "[2, 3]" in e for e in errors), errors)
+            self.assertTrue(any("`bad-indent`" in e and "indentation" in e for e in errors), errors)
+
+    def test_markdown_preserves_inline_code_underscores_headings_and_step_titles(self):
+        self.study["summary"] = 'Check `x === \'length\'` and `page("a")` with RETRIEVE_DRIVER.'
+        self.study["terms"] = [{"id": "rag", "label": "RAG", "definition": "Retrieval augmented."}]
+        self.study["mechanisms"] = [{
+            "id": "loop", "title": "Main loop", "question": "How?", "answer": "Loops.",
+            "steps": [
+                {"id": "first-step", "title": "Start cycle", "body": ["Begins."],
+                 "branches": [{"condition": "Retry", "effect": "Loops back", "target": "second-step"}]},
+                {"id": "second-step", "title": "Retry handler", "body": ["Handles retry."]},
+            ],
+        }]
+        exported = render.markdown(render.validate(self.study))
+        self.assertIn("`x === 'length'`", exported)
+        self.assertIn('`page("a")`', exported)
+        self.assertNotIn("&#x27;", exported)
+        self.assertNotIn("&quot;", exported)
+        self.assertIn("RETRIEVE_DRIVER", exported)
+        self.assertIn("## Overview", exported)
+        self.assertIn("## Glossary", exported)
+        self.assertIn("→ Retry handler", exported)
+        self.assertNotIn("→ second-step", exported)
+
+    def test_svg_label_avoidance_separates_bidirectional_edges_and_preserves_words(self):
+        import xml.etree.ElementTree as ET
+        from architecture import render_architecture, wrapped
+        self.assertEqual(wrapped("Uses GraphRAG engine", 14), ["Uses GraphRAG", "engine"])
+        overview = {
+            "nodes": [
+                {"id": "a", "title": "Client", "summary": "A", "position": [0, 0]},
+                {"id": "b", "title": "Server", "summary": "B", "position": [1, 0]},
+            ],
+            "edges": [
+                {"from": "a", "to": "b", "label": "Send request"},
+                {"from": "b", "to": "a", "label": "Stream response"},
+            ],
+        }
+        tree = ET.fromstring(render_architecture(overview, False))
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        coords = []
+        for a in tree.findall("s:a", ns):
+            if "architecture-edge-label" in a.get("class", ""):
+                t = a.find("s:text", ns)
+                coords.append((float(t.get("x")), float(t.get("y"))))
+        self.assertEqual(len(coords), 2)
+        self.assertNotEqual(coords[0], coords[1])
+
+    def test_study_key_includes_title_for_sub_studies(self):
+        self.study["project"]["url"] = "https://github.com/org/repo"
+        self.study["title"] = "Main overview"
+        p1 = render.render(render.validate(self.study))
+        self.study["title"] = "Submodule deep dive"
+        p2 = render.render(render.validate(self.study))
+        k1 = re.search(r'data-study-key="([^"]+)"', p1)[1]
+        k2 = re.search(r'data-study-key="([^"]+)"', p2)[1]
+        self.assertNotEqual(k1, k2)
 
     def test_literal_fields_and_inline_terms_have_one_contract(self):
         self.study["title"] = "Literal [[undefined]]"
