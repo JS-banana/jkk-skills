@@ -26,14 +26,14 @@ EXCAL="python3 -B $SKILL_DIR/scripts/excal.py"
 1. **先定内容和分区，再写脚本**：确定分区阅读顺序、颜色语义、每区回答的问题以及大体列宽；约定见 [版面约定](references/layout.md)。
 2. **用流式原语生成 `.excalidraw`**：复制 `examples/example_canvas.py` 到临时目录（不进目标项目源码）改写内容，优先使用 `Canvas` 高层原语：
    - **流式容器**：`with cv.zone_wrap(...) as z:`（自动包住子元素高度）、`cv.stack(...)`、`cv.row(...)`、`cv.grid(...)`
-   - **元素与卡片**：`card(..., h=None, auto_wrap=True, link=...)`、`rect` / `ellipse` / `diamond` / `label`
+   - **元素与卡片**：`card(..., h=None, surface='clean'|'tint'|'muted', highlight=..., auto_wrap=True, link=...)`（默认白底细框 + 深黑正文，全图 70%+ 白底，浅彩底只留给 1–3 处核心枢纽）、`rect` / `ellipse` / `diamond` / `label`
    - **智能连线**：`connect(a, b, label=..., route='auto')`（自动算 4px 边缘锚点、同边多连线自动错开端口、按需正交折弯、双向绑定并放居中线上标签）
    - 新建画布用 `cv.save(out)`（自动记录交付快照；用户未修改时重跑脚本直接覆盖，用户改过后会拦截）；修改已有画布用 `Canvas.open(out)` + `cv.commit()` 或 `patch`。
 3. **机械体检 + 真实产物目检**：
    - 跑 `$EXCAL check FILE`：检查重复 ID、双向绑定（含反向回指）、文字越界（含菱形/椭圆内接可用区）、文字间重叠、同级形状部分重叠，并给出连线穿越与不支持元素告警（加 `--strict` 可将告警升级为失败）。
    - 跑 `$EXCAL preview FILE`：优先调用本机无头 Chrome 直接截取真实 Rough.js HTML（与最终交付一致；无 Chrome 或指定 `--region` 时回退 Quick Look / 静态 SVG），用读图工具检查版面。
 4. **代码渲染成品（零 React、完全离线）**：
-   - 独立交互白板 HTML：`$EXCAL render FILE -o OUT.html [--title "..."] [--padding 48]`（内置 Rough.js 4.6.6 手绘引擎，支持滚轮/拖拽平移、捏合/⌘滚轮缩放、触屏双指缩放、手绘/规整切换、网格切换、导出手绘 SVG 与下载 `.excalidraw` 源码，带 `<noscript>` 静态矢量兜底）。
+   - 独立交互白板 HTML：`$EXCAL render FILE -o OUT.html [--title "..."] [--padding 48]`（内置 Rough.js 4.6.6 手绘引擎，支持滚轮/拖拽平移、捏合/⌘滚轮缩放、触屏双指缩放、**利落手绘 / 草图手绘 / 规整矢量**三档风格切换、网格切换、导出手绘 SVG 与下载 `.excalidraw` 源码，带 `<noscript>` 静态矢量兜底）。
    - 嵌入 Markdown / `to-html` 的紧边界消毒矢量图：`$EXCAL export-svg FILE -o OUT.svg`。
 5. **交付**：给出 `.excalidraw`、`.html`（及按需 `.svg`）路径，说清已验证层级（`check`、预览截图引擎、渲染完成；未在 `excalidraw.com` 往返打开时如实说明），以及协同注意事项。
 

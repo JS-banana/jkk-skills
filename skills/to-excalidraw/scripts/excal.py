@@ -3,7 +3,7 @@
 
 作为库（生成脚本里 sys.path 加入本目录后导入）:
     from excal import (
-        Canvas, PALETTE, TEXT, MUTED, DARK,
+        Canvas, PALETTE, SOFT_BG, TEXT, MUTED, DARK,
         measure, wrap_text, load, dump, new_doc, backup,
         check, check_report, patch_texts, edits,
         render_preview, export_svg, render_html,
@@ -37,13 +37,21 @@ from contextlib import contextmanager
 from html import escape
 from urllib.parse import urlparse
 
-PALETTE = {  # (描边, 浅底)
+PALETTE = {  # (描边, 强调浅底)
     'blue': ('#1971c2', '#e7f5ff'),
     'green': ('#2f9e44', '#ebfbee'),
     'orange': ('#e8590c', '#fff4e6'),
     'violet': ('#6741d9', '#f3f0ff'),
     'red': ('#e03131', '#fff5f5'),
     'gray': ('#868e96', '#f8f9fa'),
+}
+SOFT_BG = {  # 外层大容器用的极浅底色（承托白底子卡，不抢主体视觉焦点）
+    'blue': '#f6faff',
+    'green': '#f6fcf7',
+    'orange': '#fffaf2',
+    'violet': '#faf8ff',
+    'red': '#fff8f8',
+    'gray': '#f8f9fa',
 }
 TEXT, MUTED, DARK = '#1e1e1e', '#495057', '#343a40'
 _SHAPE_TYPES = ('rectangle', 'ellipse', 'diamond')
@@ -536,9 +544,10 @@ class Canvas:
     - 增量编辑已有画布：cv = Canvas.open(path) ... cv.commit()
     """
 
-    def __init__(self, seed=None, font=5):
+    def __init__(self, seed=None, font=5, roughness=0):
         self.rng = random.Random(seed)
         self.font = font
+        self.roughness = roughness
         self.ts = int(time.time() * 1000)
         self.elements = []
         self._used_ids = set()
@@ -546,14 +555,14 @@ class Canvas:
         self._source_doc = None
         self._existing_by_id = {}
         self._dirty_existing_ids = set()
-        self._port_records = {}  # (shape_id, side) -> list of (arrow, role, shape, label_el, label_offset, gap)
+        self._port_records = {}  # (shape_id, side) -> list of (arrow, role)
         self._arrow_meta = {}  # arrow_id -> dict(a, b, side_a, side_b, label_el, label_offset, route, gap, curved)
 
     @classmethod
-    def open(cls, path, seed=None, font=5):
+    def open(cls, path, seed=None, font=5, roughness=0):
         """打开已有画布做增量编辑：可查找并连接已有元素，commit() 原子保存并更新交付快照。"""
         doc = load(path)
-        cv = cls(seed=seed, font=font)
+        cv = cls(seed=seed, font=font, roughness=roughness)
         cv._source_path = path
         cv._source_doc = doc
         for e in doc.get('elements', []):
@@ -623,11 +632,12 @@ class Canvas:
         roundness=None,
         stroke_style=None,
         fill_style='solid',
-        roughness=1,
+        roughness=None,
         opacity=100,
         link=None,
     ):
         style = stroke_style if stroke_style is not None else ('dashed' if dashed else 'solid')
+        eff_roughness = self.roughness if roughness is None else roughness
         e = dict(
             id=self._id(),
             type=t,
@@ -641,7 +651,7 @@ class Canvas:
             fillStyle=fill_style,
             strokeWidth=sw,
             strokeStyle=style,
-            roughness=roughness,
+            roughness=eff_roughness,
             opacity=opacity,
             groupIds=list(group or []),
             frameId=None,
@@ -691,13 +701,13 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=2,
+        sw=1.5,
         group=None,
         rounded=True,
         link=None,
         stroke_style=None,
         fill_style='solid',
-        roughness=1,
+        roughness=None,
     ):
         return self._base(
             'rectangle',
@@ -726,12 +736,12 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=2,
+        sw=1.5,
         group=None,
         link=None,
         stroke_style=None,
         fill_style='solid',
-        roughness=1,
+        roughness=None,
     ):
         """椭圆节点（常用于边界角色、入口、状态机节点）。"""
         return self._base(
@@ -761,12 +771,12 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=2,
+        sw=1.5,
         group=None,
         link=None,
         stroke_style=None,
         fill_style='solid',
-        roughness=1,
+        roughness=None,
     ):
         """菱形判断节点。"""
         return self._base(
@@ -837,6 +847,7 @@ class Canvas:
             dashed=dashed,
             roundness=use_roundness,
             stroke_style=stroke_style,
+            roughness=1,
         )
         e.update(
             points=[[px - x0, py - y0] for px, py in abs_pts],
@@ -1065,20 +1076,20 @@ class Canvas:
         )
         return e
 
-    def zone(self, x, y, w, h, title, title_fs=24, color='gray'):
-        """分区：虚线圆角框 + 左上角标题（框与标题同组，方便整体移动标题框）。"""
+    def zone(self, x, y, w, h, title, title_fs=22, color='gray', sw=1.5):
+        """分区：浅灰细虚线圆角框 + 左上角标题（框与标题同组）。"""
         stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
         g = self.group()
-        r = self.rect(x, y, w, h, stroke=stroke, dashed=True, group=g)
+        r = self.rect(x, y, w, h, stroke=stroke, dashed=True, sw=sw, group=g)
         self.text(x + 20, y + 16, title, title_fs, group=g)
         return r
 
     @contextmanager
-    def zone_wrap(self, x, y, w, title, pad=20, header_h=58, title_fs=24, color='gray', min_h=120):
+    def zone_wrap(self, x, y, w, title, pad=20, header_h=54, title_fs=22, color='gray', min_h=120, sw=1.5):
         """自动包住子元素的分区上下文：with 块结束后按子元素底边自动回写分区高度。"""
         stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
         g = self.group()
-        r = self.rect(x, y, w, min_h, stroke=stroke, dashed=True, group=g)
+        r = self.rect(x, y, w, min_h, stroke=stroke, dashed=True, sw=sw, group=g)
         t = self.text(x + pad, y + 16, title, title_fs, group=g)
         start_idx = len(self.elements)
         box = _ZoneBox(r, t, x + pad, y + header_h, w - pad * 2, pad)
@@ -1109,39 +1120,68 @@ class Canvas:
         color,
         title,
         desc=None,
-        title_fs=20,
-        desc_fs=16,
+        title_fs=19,
+        desc_fs=15,
         tag=None,
         lean=None,
         dashed=False,
         auto_wrap=True,
         link=None,
+        surface='clean',
+        highlight=None,
+        highlight_color='red',
+        sw=None,
     ):
-        """卡片：浅底 + 彩色标题 + 灰色说明，可选右上角标签与「倾向」行；默认自动折行并整体编组。
-        h 可传 None 自动按内容计算高度。
+        """三档视觉层级卡片（默认自动折行并整体编组；h=None 自动算高）：
+        - surface='clean'（默认）：纯白底 + 1.5px 语义细框 + 彩标题 + 深黑正文，适合 70%+ 普通节点
+        - surface='tint'：浅彩底 + 2px 语义框，克制用于全图 1–3 处核心枢纽/结论强调
+        - surface='muted'：极浅灰底 #f8f9fa + 1.5px 细框，用于次要补充信息
+        - highlight：底部强调句（默认红/橙点缀，如关键边界或核心取舍）
         """
-        stroke, bg = PALETTE[color] if isinstance(color, str) else color
+        stroke, tint_bg = PALETTE[color] if isinstance(color, str) else color
+        if surface == 'clean':
+            bg = '#ffffff'
+            body_color = TEXT
+            border_w = 1.5 if sw is None else sw
+        elif surface == 'tint':
+            bg = tint_bg
+            body_color = DARK
+            border_w = 2.0 if sw is None else sw
+        elif surface == 'muted':
+            bg = SOFT_BG.get(color, '#f8f9fa') if isinstance(color, str) else '#f8f9fa'
+            body_color = MUTED
+            border_w = 1.5 if sw is None else sw
+        else:
+            raise ValueError(f'未知 surface: {surface!r}（仅支持 clean / tint / muted）')
+
         inner_w = max(w - 32, desc_fs * 4)
         desc_text = wrap_text(desc, inner_w, desc_fs) if (desc and auto_wrap) else desc
         lean_text = wrap_text(lean, inner_w, desc_fs) if (lean and auto_wrap) else lean
+        hi_text = wrap_text(highlight, inner_w, desc_fs) if (highlight and auto_wrap) else highlight
 
-        yy = y + 12 + title_fs * 1.25 + 8
+        yy = y + 12 + title_fs * 1.25 + 7
         desc_h = measure(desc_text, desc_fs)[1] if desc_text else 0
         lean_h = measure(lean_text, desc_fs)[1] if lean_text else 0
-        end_y = yy + (desc_h + 6 if desc_text else 0) + (lean_h if lean_text else 0)
-        card_h = max(72, math.ceil(end_y - y + 14)) if h is None else h
+        hi_h = measure(hi_text, desc_fs)[1] if hi_text else 0
+        blocks = [bh for bh in (desc_h, lean_h, hi_h) if bh > 0]
+        content_h = sum(blocks) + max(0, len(blocks) - 1) * 6
+        card_h = max(72, math.ceil((yy + content_h) - y + 14)) if h is None else h
 
         g = self.group()
-        r = self.rect(x, y, w, card_h, stroke=stroke, bg=bg, dashed=dashed, group=g, link=link)
+        r = self.rect(x, y, w, card_h, stroke=stroke, bg=bg, dashed=dashed, sw=border_w, group=g, link=link)
         self.text(x + 16, y + 12, title, title_fs, stroke, group=g, link=link)
         cur_y = yy
         if desc_text:
-            self.text(x + 16, cur_y, desc_text, desc_fs, MUTED, group=g)
+            self.text(x + 16, cur_y, desc_text, desc_fs, body_color, group=g)
             cur_y += desc_h + 6
         if lean_text:
             self.text(x + 16, cur_y, lean_text, desc_fs, stroke, group=g)
+            cur_y += lean_h + 6
+        if hi_text:
+            hi_col = PALETTE[highlight_color][0] if highlight_color in PALETTE else highlight_color
+            self.text(x + 16, cur_y, hi_text, desc_fs, hi_col, group=g)
         if tag:
-            self.text(x + w - 16 - measure(tag, 14)[0], y + 15, tag, 14, stroke, group=g)
+            self.text(x + w - 16 - measure(tag, 13)[0], y + 15, tag, 13, stroke, group=g)
         return r
 
     def save(self, path, overwrite=False):
@@ -2014,7 +2054,7 @@ def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed
       <button type="button" id="btn-actual" title="100% 原始比例 (1)">100%</button>
     </div>
     <div class="toolbar-right">
-      <button type="button" id="btn-style" class="is-active" title="切换手绘 / 规整风格">手绘</button>
+      <button type="button" id="btn-style" class="is-active" title="切换风格：利落手绘 / 草图手绘 / 规整矢量">利落手绘</button>
       <button type="button" id="btn-grid" class="is-active" title="显示或隐藏点阵网格">网格</button>
       <button type="button" id="btn-export-svg" title="导出当前渲染的 SVG 文件">导出 SVG</button>
       <button type="button" id="btn-export-json" title="下载原始 .excalidraw 源文件">下载源码</button>

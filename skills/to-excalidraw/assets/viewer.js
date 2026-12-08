@@ -87,11 +87,17 @@
   var PADDING = Math.max(0, safeNum(document.body.getAttribute('data-padding'), 48));
   var isPreview = document.body.classList.contains('is-preview');
 
+  var RENDER_MODES = [
+    { id: 'crisp', label: '利落手绘' },
+    { id: 'sketch', label: '草图手绘' },
+    { id: 'clean', label: '规整矢量' },
+  ];
+
   var state = {
     scale: 1,
     tx: 0,
     ty: 0,
-    handDrawn: true,
+    renderMode: 'crisp',
     showGrid: !isPreview,
     bounds: { x: 0, y: 0, width: 800, height: 600 },
     pointers: new Map(),
@@ -254,18 +260,50 @@
 
   function roughOptions(e, allowFill) {
     var sw = safeNum(e.strokeWidth, 2);
-    var isHand = state.handDrawn;
+    var mode = state.renderMode;
     var rawRough = safeNum(e.roughness, 1);
     var isNonSolidStroke = e.strokeStyle === 'dashed' || e.strokeStyle === 'dotted';
+    var isEdge = e.type === 'arrow' || e.type === 'line';
+    var isSmall = !isEdge && Math.min(safeNum(e.width, 0), safeNum(e.height, 0)) < 40;
+
+    var effRough = 0;
+    var effBowing = 0;
+    var disableMulti = true;
+
+    if (mode === 'crisp') {
+      // 利落手绘：单道微弧细框（无双描边毛边），小徽章/图例零抖动，箭头保留轻微手绘感
+      if (isEdge) {
+        effRough = Math.min(Math.max(rawRough, 0), 0.65);
+        effBowing = 0.55;
+      } else if (isSmall) {
+        effRough = 0;
+        effBowing = 0;
+      } else {
+        effRough = Math.min(Math.max(rawRough, 0), 0.35);
+        effBowing = effRough > 0 ? 0.35 : 0;
+      }
+      disableMulti = true;
+    } else if (mode === 'sketch') {
+      // 草图手绘：经典 Excalidraw 笔触；小元素与虚线仍关闭双描边防发毛
+      effRough = isSmall ? 0.35 : Math.max(rawRough, 1.0);
+      effBowing = isSmall ? 0.4 : 1.0;
+      disableMulti = isSmall || isNonSolidStroke;
+    } else {
+      // 规整矢量：纯干净几何线
+      effRough = 0;
+      effBowing = 0;
+      disableMulti = true;
+    }
+
     var opts = {
       seed: Math.max(1, Math.floor(safeNum(e.seed, 1))),
       stroke: safeColor(e.strokeColor, '#1e1e1e'),
       strokeWidth: sw,
-      roughness: isHand ? Math.min(Math.max(rawRough, 0), 2.5) : 0,
-      bowing: isHand ? 1 : 0,
-      // 虚线/点线关闭多重描边，与 Excalidraw 一致，避免画成两道错位虚线
-      disableMultiStroke: !isHand || rawRough === 0 || isNonSolidStroke,
-      disableMultiStrokeFill: !isHand,
+      roughness: effRough,
+      bowing: effBowing,
+      preserveVertices: true,
+      disableMultiStroke: disableMulti,
+      disableMultiStrokeFill: mode !== 'sketch',
     };
 
     if (allowFill !== false) {
@@ -290,10 +328,10 @@
     if (fontFamily === 3) {
       return 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
     }
-    if (fontFamily === 2 || !state.handDrawn) {
+    if (fontFamily === 2 || state.renderMode === 'clean') {
       return '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     }
-    // 手绘模式：官方 Excalifont（拉丁）+ Xiaolai（按图子集化或本机安装），逐级回退 macOS 手札体/翩翩体与无衬线
+    // 利落手绘与草图手绘模式：官方 Excalifont + Xiaolai（按图子集化或本机安装），逐级回退手写体
     return '"Excalifont", "Xiaolai", "Xiaolai SC", "LXGW WenKai", "Hannotate SC", "HanziPen SC", "Segoe Print", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   }
 
@@ -303,13 +341,16 @@
     var ang = Math.atan2(y2 - y1, x2 - x1);
     var size = Math.max(11, sw * 4.8);
     var color = safeColor(e.strokeColor, '#1e1e1e');
+    var isClean = state.renderMode === 'clean';
+    var isCrisp = state.renderMode === 'crisp';
     var baseOpts = {
       seed: Math.max(1, Math.floor(safeNum(e.seed, 1))) + 17,
       stroke: color,
       strokeWidth: sw,
-      roughness: state.handDrawn ? Math.min(safeNum(e.roughness, 1), 1.2) : 0,
-      bowing: state.handDrawn ? 0.6 : 0,
-      disableMultiStroke: !state.handDrawn,
+      roughness: isClean ? 0 : isCrisp ? 0.45 : Math.min(safeNum(e.roughness, 1), 1.0),
+      bowing: isClean ? 0 : 0.4,
+      preserveVertices: true,
+      disableMultiStroke: isClean || isCrisp,
     };
 
     if (kind === 'dot' || kind === 'circle' || kind === 'circle_outline') {
@@ -893,9 +934,13 @@
   }
   if (btnStyle) {
     btnStyle.addEventListener('click', function () {
-      state.handDrawn = !state.handDrawn;
-      btnStyle.textContent = state.handDrawn ? '手绘' : '规整';
-      btnStyle.classList.toggle('is-active', state.handDrawn);
+      var curIdx = RENDER_MODES.findIndex(function (m) {
+        return m.id === state.renderMode;
+      });
+      var next = RENDER_MODES[(curIdx + 1) % RENDER_MODES.length];
+      state.renderMode = next.id;
+      btnStyle.textContent = next.label;
+      btnStyle.classList.toggle('is-active', next.id !== 'clean');
       renderScene();
     });
   }

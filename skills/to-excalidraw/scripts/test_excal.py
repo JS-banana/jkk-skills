@@ -71,6 +71,19 @@ class TestFlowLayoutAndConnect(unittest.TestCase):
         doc = excal.new_doc(cv.elements)
         self.assertEqual(excal.check(doc), [])
 
+    def test_card_surface_tiers_and_highlight(self):
+        cv = excal.Canvas(seed=31)
+        clean_card = cv.card(40, 40, 260, None, 'blue', '白底卡', '深黑正文', highlight='红字边界提示')
+        tint_card = cv.card(340, 40, 260, None, 'orange', '强调卡', '关键枢纽', surface='tint')
+        muted_card = cv.card(640, 40, 260, None, 'gray', '次要卡', '补充信息', surface='muted')
+        self.assertEqual(clean_card['backgroundColor'], '#ffffff')
+        self.assertEqual(clean_card['strokeWidth'], 1.5)
+        self.assertEqual(clean_card['roughness'], 0)
+        self.assertEqual(tint_card['backgroundColor'], excal.PALETTE['orange'][1])
+        self.assertEqual(tint_card['strokeWidth'], 2.0)
+        self.assertEqual(muted_card['backgroundColor'], excal.SOFT_BG['gray'])
+        self.assertEqual(excal.check(excal.new_doc(cv.elements)), [])
+
 
 class TestCheckBlindSpots(unittest.TestCase):
     def test_check_catches_reverse_binding_diamond_overlap_crossing_and_unsupported(self):
