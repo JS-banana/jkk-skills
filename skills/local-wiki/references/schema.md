@@ -1,142 +1,174 @@
-# Schema: what the project declares, and the page shapes
+# Schema: Project Contract and Page Shapes
 
-Read this during Init, when writing the project's schema file, and whenever a new page type is introduced. The schema is the contract everything else obeys — once it exists, it outranks this Skill.
+Read this during Init, when editing a project's schema, or when adding a page
+type. Once a project schema exists, it outranks this Skill.
 
 - [What the schema must state](#what-the-schema-must-state)
+- [Page lifecycles](#page-lifecycles)
 - [Frontmatter](#frontmatter)
 - [Page shapes](#page-shapes)
 - [Index format](#index-format)
-- [Log format](#log-format)
+- [Change-record channel and log format](#change-record-channel-and-log-format)
 
 ## What the schema must state
 
-The schema is a working document for whoever opens this project next, human or agent. It fails when it is generic — a copied template that could describe any project tells the next session nothing it could not have guessed. Write it against what is actually in the tree.
+Write the schema against what is actually on disk — never copy a generic
+template unchanged. Place it in the **knowledge base's own `README.md`** (or
+schema file) and add only a **one-line pointer** in root `AGENTS.md` so root
+context stays lean.
 
-It has to answer six questions:
+A working schema answers nine concrete questions:
 
-1. **What is read-only.** Name the actual directories: the cloned repos, the vendored code, the exported material. "Raw sources are read-only" is not actionable; "`pi/`, `pi-mono/`, `prime-agent/` and `oh-my-pi/` are upstream clones — never edit, never write notes inside them" is.
-2. **Where knowledge lives**, and why there rather than somewhere that would collide.
-3. **What each directory means**, with the naming rule for each. A table works well: directory, type, what belongs there, **what does not**, and how files are named. The exclusion column is the one that earns its keep — most misfiling happens because a category's edge was never stated, not because its centre was unclear.
-4. **What frontmatter every page carries**, and which fields are conditional on what.
-5. **How the workflows run here** — what an ingest touches, what a query reads first, what lint checks and with which arguments.
-6. **The project's rules** — how source references are pinned, how unverified claims are marked, what the archive convention is.
+1. **Read-only sources**: exact directory names (e.g., "`upstream-a/`,
+   `upstream-b/` are read-only clones — never edit or write notes inside them").
+2. **Knowledge location & boundaries**: where the wiki lives and which sibling
+   doc trees belong to other schemas.
+3. **Directories & exclusions**: table of directory, `type`, what belongs,
+   **what does not**, and filename convention.
+4. **Page lifecycles**: which types are Record, Living, or Scratch.
+5. **Frontmatter contract**: required vs optional fields (or explicit
+   no-frontmatter convention for lightweight wikis).
+6. **Change-record channel**: `log.md` (with rotation threshold) **or** git
+   commit bodies (`--no-log`).
+7. **Lint command**: the exact `scripts/wiki_lint.py` invocation with project
+   flags (`--types`, `--project-root`, `--index`, `--no-log`,
+   `--no-frontmatter`, `--exclude`), or the project's own check script.
+8. **Workflow notes**: what Ingest updates, what Query reads first, and what
+   Sweep excludes.
+9. **Project conventions**: source-pin format (`repo@rev:path:line`),
+   unverified marker, and archive path.
 
-Place it in the root `AGENTS.md` when the project has none. When one already exists, put the schema in the knowledge base's own README and add a short pointer section to `AGENTS.md`; that file usually serves other purposes and belongs to the user.
+## Page lifecycles
 
-Do not rewrite a schema that is in use without saying so. If a rule needs to change, change it as its own step, then file under the new rule.
+Every page belongs to one lifecycle. Mixing them causes either patch-rot in
+living pages or silent rewriting of historical decisions.
+
+| Lifecycle | Default types | Correction rule | Retirement rule |
+| --- | --- | --- | --- |
+| **Record** | `research`, `decision` | Do not rewrite original claim: add top erratum / supersede (`research`) or append amendment (`decision`) | Mark `superseded` or `archived`; keep permanently |
+| **Living** | `study`, `concept`, `reference` | Rewrite affected sections cleanly in place; no dated patch blocks; record what changed in the change-record channel | Merge into another page or archive |
+| **Scratch** | `capture`, `session-state` | Edit freely | Delete once absorbed; git retains history |
 
 ## Frontmatter
 
-Tiered, so that ordinary pages stay cheap to write while the pages that carry real risk stay checkable. Only the first tier is mandatory.
+Tiered so ordinary pages stay cheap to write while high-risk pages remain
+checkable. Only `type` is mandatory when frontmatter is enabled.
 
 **Required on every page**
 
 ```yaml
-type: research | study | decision | reference | concept | idea
+type: research | study | decision | reference | concept | capture
 ```
 
-One required field is deliberate: it is what makes the collection machine-partitionable, and anything more would tax the capture path where friction does the most damage. Adjust the vocabulary to the project — these are the types most projects converge on, not a fixed list. Whatever you choose, pass it to lint as `--types` so a typo surfaces instead of silently creating a category of one.
+Pass the project's chosen type list to lint via `--types` so typos surface
+immediately.
 
-**Recommended on every page**
+**Recommended on Record and Living pages**
 
 ```yaml
 title: Human-readable title
-updated: 2026-09-01          # last write; the agent sets this
-status: draft                # vocabulary depends on type — see below
-tags: [pi, agent]
+updated: 2026-09-01          # last write; agent sets this
+status: draft                # vocabulary depends on type
+tags: [agents, tools]
 ```
 
-**`status` uses the vocabulary its `type` calls for**, because two genuinely different questions are being tracked and one word cannot answer both:
+**Separate `status` vocabularies prevent findings from reading as commitments:**
 
-| For these types | Vocabulary | The question it answers |
+| Types | Vocabulary | Question answered |
 | --- | --- | --- |
-| `research`, `study`, `reference`, `concept` | `draft` → `verified` → `stale` → `superseded` → `archived` | Has this been checked against the boundary it claims? |
-| `decision` | `proposed` → `accepted` → `rejected` → `superseded` | Was this actually settled on? |
+| `research`, `study`, `reference`, `concept` | `draft` → `verified` → `stale` → `superseded` → `archived` | Checked against its claimed boundary? |
+| `decision` | `proposed` → `accepted` → `rejected` → `superseded` | Actually settled on? |
 
-Keeping them separate is what stops a thorough investigation from reading as a commitment. A `verified` research page means someone confirmed the findings against the sources — it does not mean the project is doing that. Only an `accepted` decision means that. Conflate the two into one `status: active` and a reader six months later cannot recover which is which, and will assume the more convenient one.
+A `verified` research page is never a project commitment; promoting a finding
+into a commitment produces an `accepted` decision page.
 
-The corollary is worth stating in the schema: a research or design page is never a constraint, no matter how complete or well argued. Promoting a finding into a commitment is a separate act that produces a decision page.
-
-**Conditional, by what the page carries**
+**Conditional fields**
 
 ```yaml
-sources:                     # any page making claims from documents
+sources:                     # pages citing documents
   - https://example.com/spec
-owner: sunss                 # pages someone is answerable for
-reviewed: 2026-08-20         # last human confirmation — never set this for a human
-watch:                       # pages describing specific code
-  - pi/src/tools/registry.ts
-stale_after: 2026-12-31      # pages whose truth has a known horizon
+owner: <handle>              # living reference pages someone owns
+reviewed: 2026-08-20         # last human confirmation — never set by agent
+watch:                       # pages describing specific source paths
+  - upstream-repo/src/registry.ts
+stale_after: 2026-12-31      # pages with a known truth horizon
 ```
 
-Three distinctions worth keeping straight, because conflating them is what makes freshness meaningless:
+- `updated` records a write; an agent edit bumps it without verifying anything.
+- `reviewed` records human verification; never set or backfill it automatically.
+- `watch` measures drift against commits on those paths (supports nested git
+  repos), compared to `reviewed` or fallback `updated`.
 
-- `updated` records a write. An agent rewrite bumps it and verifies nothing.
-- `reviewed` records a human confirming the content. Only a human sets it. Never write it as a side effect of editing, and never backfill it.
-- `watch` records what the page describes, so staleness can be measured against the code rather than the calendar. Lint compares the last commit touching those paths against `reviewed`, falling back to `updated`.
-
-**On OKF compatibility.** `type` as the sole required field, the reserved `index.md` and `log.md` filenames, plain relative Markdown links as the graph, and the `sources` / `status` / `stale_after` names are taken from the Open Knowledge Format so the knowledge base stays consumable by anything that speaks it. Two deliberate divergences: this uses `updated` where the current spec has moved to a nested `generated.at`, and it adds `owner`, `reviewed` and `watch`, which the spec does not define. Lint accepts `updated`, `timestamp`, and `generated.at` interchangeably, so a project that prefers strict spec alignment can use the spec's spelling without changing anything else.
+**OKF compatibility**: `type`, `index.md`, `log.md`, relative Markdown links,
+and `sources` / `status` / `stale_after` follow the Open Knowledge Format. Lint
+accepts `updated`, `timestamp`, and `generated.at` interchangeably.
 
 ## Page shapes
 
-Shapes, not templates. Every one of these should be cut down when the page does not need a section, and none of them should be padded to look complete.
+Shapes, not mandatory checklists — omit sections a page does not need.
 
-**Research** — a dated answer to a question. `YYYY-MM-DD-topic.md`.
-
-State the question and the boundary first, so a later reader knows what was and was not asked. Then the findings, with a citation next to every consequential claim. Then the comparison if there was one, the conclusion, and what remains unverified. The date is part of the claim: this is what was true when it was asked, and it does not silently become current.
-
-**Study** — how something actually works, read from the source. Grouped per repo.
-
-Pin the source as `repo@rev:path:line`; upstream moves and a bare line number will point at the wrong thing within weeks. Explain the mechanism in your own words — a restatement of the code has no reason to exist. Record what differs from sibling projects, and keep open questions as open questions. Set `watch` to the paths the page describes.
-
-**Decision** — why a choice was made. `NNNN-title.md`, numbers never reused.
-
-Context and constraints, the alternatives that were genuinely considered with what was wrong with each, what was chosen and what drove it, and the consequences including the bad ones. A decision earns a record when it is hard to reverse, a future reader would ask why, and real alternatives existed. Missing any of the three, it is a log line.
-
-Two things make a decision page trustworthy later. State **what this decision does not settle** — the adjacent questions a reader will assume it covered and it did not. And keep corrections as amendments appended to the page rather than edits to the original text, so what was claimed at the time stays recoverable. Superseded decisions stay, marked, linked forward.
-
-**Concept** — one shared mechanism, explained once, for the many components that apply it.
-
-This is the page that prevents N near-identical component pages. Give it an intention-revealing name, describe the mechanism from the source, and let every component reference it instead of restating it. See [scale.md](scale.md#many-similar-things).
-
-**Reference** — a living page that must stay correct: a mechanism, a glossary, a set of conventions.
-
-Every fact traceable to a source or a code location. This is the type that most needs `owner` and `reviewed`, because it is the type readers will trust without checking.
-
-**Capture** — a link and a sentence. No structure, no ceremony, no frontmatter beyond `type`.
-
-The point is zero friction. Reviewed periodically: promote what has earned a page, delete the rest.
+- **Research** *(Record)* — `YYYY-MM-DD-topic.md`. Question & boundary, cited
+  findings, comparison, conclusion, and explicit unverified points. Date is part
+  of the claim.
+- **Decision** *(Record)* — `NNNN-title.md` (numbers never reused). Context,
+  considered alternatives & trade-offs, outcome, consequences, and **what this
+  decision does not settle**. Record later corrections as appended amendments;
+  mark superseded decisions and link forward.
+- **Study** *(Living)* — grouped per repo. Explain mechanisms in your own words,
+  pin sources as `repo@rev:path:line`, note differences from sibling repos, and
+  set `watch`.
+- **Concept** *(Living)* — one shared mechanism explained once so N similar
+  components reference it instead of repeating it (see
+  [scale.md](scale.md#many-similar-things)).
+- **Reference** *(Living)* — durable conventions, glossaries, or stable system
+  facts; pair with `owner` and `reviewed`. For external systems, record probe
+  commands and observation dates rather than volatile readings.
+- **Capture** *(Scratch)* — a link and a sentence (`type: capture` only;
+  exempt from `updated`, `orphan`, and `index-drift` in lint). Review
+  periodically: promote what earns a page, delete the rest.
 
 ## Index format
 
-The always-read entry point, held to a budget it can survive — roughly 200 lines or 25KB, past which entries stop being reliably read. Entries are routing lines: the name plus the words someone would actually search for, not a compressed conclusion.
+Always-loaded routing map, budgeted to ~200 lines / 25 KB. Entries are one-line
+routing hints (entity names, mechanisms, competing options), not prose
+summaries:
 
 ```markdown
 # Index
 
-> Conventions: see AGENTS.md. Updated with every change.
+> Schema: see README.md. Updated with every change.
 
 ## Research
-- [2026-08-26-knowledge-base-methods.md](research/2026-08-26-knowledge-base-methods.md) — LLM Wiki, OKF, C4, ADR, PARA, Zettelkasten compared; 29 primary sources
+- [2026-08-26-kb-methods.md](research/2026-08-26-kb-methods.md) — LLM Wiki, OKF, C4, ADR, PARA, Zettelkasten trade-offs
 
 ## Study
-- [study/prime-agent/](study/prime-agent/index.md) — RLM recursive kernel, daemon supervisor, ACP server
+- [study/runtime-a/](study/runtime-a/index.md) — plugin lifecycle, tool registry, daemon supervisor
 ```
 
-Once an area outgrows a section, give it its own index and let the root route to that instead. The root index then describes areas, not pages, and stays short and stable.
+When a section stops being scannable, give it a per-directory index and let the
+root index route only to area indexes.
 
-## Log format
+## Change-record channel and log format
 
-Append-only. One entry per change, uniform prefix so `grep "^## \["` works.
+Declare **one** channel in the project schema:
 
-```markdown
-# Log
+1. **`log.md` (default for agent-maintained wikis)** — needed because agents
+   typically do not commit on every ingest. Append-only with uniform headings so
+   `grep "^## \["` works:
 
-## [2026-09-01] ingest | Prime Agent vs Pi architecture comparison
-- Added `research/2026-08-31-prime-agent-vs-pi.md`
-- Resolved the open question in `study/pi/tool-registry.md`: the discrete tool set is replaced by a single ipython control plane
-- Cross-linked from `research/2026-07-14-agent-tool-protocols.md`
-- Continual Harness scoring still unverified
-```
+   ```markdown
+   # Log
 
-Record what moved and why, including what was reconciled elsewhere — that is the part nobody can reconstruct later. Never edit past entries.
+   ## [2026-09-01] ingest | Runtime A vs B comparison
+   - Added `research/2026-08-31-runtime-comparison.md`
+   - Rewrote `study/runtime-a/tools.md` to reflect unified control plane
+   - Resolved open question in `concepts/dispatch.md`
+   ```
+
+   **Rotation**: when `log.md` grows past ~500 lines, rotate older entries into
+   `log-YYYY.md` (exclude rotated logs via `--exclude 'log-*.md'`). **Sweep
+   scope**: never include `log.md` or Record pages in living-page terminology
+   sweeps.
+2. **Git commit bodies (`--no-log`)** — for repos where every change is
+   committed immediately with a structured commit body. Omit `log.md` entirely
+   and pass `--no-log` to `wiki_lint.py`.

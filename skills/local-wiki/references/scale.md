@@ -1,91 +1,100 @@
-# Scale: growing without collapsing
+# Scale: Growing Without Collapsing
 
-Read this when a project has many similar components, when the index has stopped being scannable, or during any lint. A knowledge base rarely fails by being wrong. It fails by becoming unnavigable, by repeating itself across dozens of pages, and by continuing to read as authoritative after it stopped being true.
+Read when a project has many similar components, when an index stops being
+scannable, or during Lint. A knowledge base rarely fails by being wrong; it
+fails by becoming unnavigable, repeating itself, and reading as authoritative
+after it stopped being true.
 
 - [Keeping the index loadable](#keeping-the-index-loadable)
 - [Splitting when one index is not enough](#splitting-when-one-index-is-not-enough)
 - [Many similar things](#many-similar-things)
 - [Knowing when a page has gone stale](#knowing-when-a-page-has-gone-stale)
-- [Retiring pages](#retiring-pages)
+- [Retiring and deleting pages](#retiring-and-deleting-pages)
 - [When to reach for a search tool](#when-to-reach-for-a-search-tool)
 
 ## Keeping the index loadable
 
-The index is read every single time the knowledge base is opened, which makes it the one file with a hard budget. Past roughly 200 lines or 25KB it stops being reliably read in full, and entries below the cut are effectively invisible — the worst failure mode available, because the page exists, the index lists it, and nobody finds it.
+The root index is loaded every time the wiki opens, so it has a hard budget:
+roughly **200 lines or 25 KB** (a pragmatic default drawn from tool load caps;
+if a project's index remains cleanly scannable beyond that, treat it as a local
+signal rather than a dogma).
 
-Three rules keep it inside the budget:
-
-**One line per entry.** Detail belongs in the page, not the index.
-
-**Entries are routing lines, not summaries.** The job of an entry is to let a reader decide whether to open the page, so it should carry the words someone would actually search for — the entity names, the mechanism, the competing option — rather than a compressed restatement of the conclusion. `Plugin lifecycle — register/mount/onSchemaChange/unmount, host API surface, permission model` routes. `Notes about how plugins work` does not.
-
-**Compact in the same pass that overflows it.** After writing the index, check its size. If it is near the budget, merge related entries, shorten routing lines, and drop entries for pages that have been archived. If it is over, the fix is not a smaller font — it is splitting, below.
-
-Every page must be reachable in one hop from an index. References nested deeper get skimmed rather than read, which produces confidently incomplete answers. If reaching a page takes two hops, the intermediate node should be an index of its own.
+1. **One line per entry** — detail belongs in the page.
+2. **Routing hints, not summaries** — carry the entity names, mechanisms, and
+   competing terms someone will search for (`Plugin lifecycle — register/mount,
+   host API, permission model`, not `Notes about plugins`).
+3. **Compact on overflow** — merge related entries, tighten wording, drop
+   retired entries, or split into per-directory indexes in the same pass.
+4. **One hop from an index** — pages buried two hops deep get skimmed or missed.
 
 ## Splitting when one index is not enough
 
-Escalate one rung at a time, and only when the current rung shows its specific symptom. Each rung costs something, so do not pre-emptively adopt the end state.
+Escalate one rung at a time only when the current symptom appears:
 
-| Symptom | Move to | What it costs |
+| Symptom | Move to | Cost |
 | --- | --- | --- |
-| Index within budget, entries still findable | One flat index. Stay here | Nothing — this is the right answer for most projects |
-| Index over budget, or a section is no longer scannable | Per-directory indexes: each area gets its own index, and the root index routes only to those | The root index stops describing content and starts describing areas, so a reader takes one extra hop |
-| Areas drift apart, conventions diverge, nobody owns the root | Give each area an owner and a review date; keep cross-cutting conventions at the root only | Requires a human per area, which a personal knowledge base may not have |
-| Navigation by name starts failing — you know something is there but not what it is called | A search tool over the same Markdown | See [below](#when-to-reach-for-a-search-tool) |
+| Within budget and scannable | One flat index | None |
+| Over budget or section hard to scan | Per-directory indexes; root routes only to area indexes | One extra hop |
+| Areas diverge in conventions | Per-area `owner` + `reviewed`; cross-cutting rules at root only | Maintenance ownership |
+| Vocabulary unknown across hundreds of pages | Search tool layered over the same Markdown | Extra tooling |
 
-Per-directory indexes are the workhorse rung and worth reaching for early in a multi-repo or many-component project, because the split is obvious there: knowledge sits next to the thing it describes, and the root carries only what spans areas. The root index in that arrangement is short and stable, which is exactly what an always-loaded file should be.
-
-Give each directory index a one-line statement of what the area covers at the top. It costs nothing and it makes a grep hit interpretable — a reader who lands mid-tree can tell where they are.
+Put a one-line scope statement at the top of every directory index so a grep
+hit mid-tree is immediately interpretable.
 
 ## Many similar things
 
-Dozens of plugins on one runtime, a family of providers behind one interface, twenty services built from the same template. Writing one page per instance produces dozens of near-identical pages, which is expensive to write, worse to maintain, and actively misleading: the reader cannot tell which differences are real and which are just different wording of the same thing.
+For dozens of plugins, providers, or services built on one pattern, never write
+N near-identical pages. Factor into three parts:
 
-The documented factoring, and the right one, has three parts:
+1. **One concept page per shared mechanism** — explain the shared lifecycle,
+   dispatch, or permission contract once from source.
+2. **One table of all instances** — name, responsibility, code path, and
+   applied concepts. For ordinary instances, this row is the entire doc.
+3. **Individual pages only for exceptions** — create a page only when an
+   instance is surprising, risky, complex, or volatile. State only what differs
+   and link back to the concept page.
 
-**One concept page per shared mechanism.** Whatever every instance does the same way — the lifecycle contract, the capabilities the host grants, the registration and dispatch path, the permission model — is written once, from the source, with an intention-revealing name. This page is the only place that mechanism is explained.
-
-**One table of all instances.** Name, what it is responsible for, where its code lives, and which concepts it applies. A row per instance, in the area's index or a page next to it. This is the complete inventory, and for most instances it is the *entire* documentation, which is the point.
-
-**Individual pages only for instances that earn one.** An instance gets a page when it is surprising, risky, complex, or volatile — when someone reading the concept page plus the table would still get it wrong. The ordinary, boring, standardized instances stay as rows. Prefer relevance over completeness here; completeness is what makes the collection unreadable.
-
-A page written under this factoring contains only what differs. It never restates the shared mechanism; it links to the concept page. When you find yourself explaining the lifecycle again inside a plugin page, that content belongs in the concept page and the plugin page should be quoting the exception.
-
-Two supporting moves:
-
-**Declare the shape once.** When instances do get pages, state the fields every one carries — responsibility, entry point, what it diverges from, known pitfalls — so the set stays comparable and gaps are visible. Deriving that shape from the pages that already exist is usually better than designing it up front: whatever most existing pages carry is what the shape actually is.
-
-**Mark instances with the concepts they apply.** An instance can apply several. The mark is what makes "which plugins touch permissions" answerable by grep instead of by reading everything.
+Mark each instance with the concepts it applies so "which components touch
+permissions" is answerable by grep.
 
 ## Knowing when a page has gone stale
 
-Staleness is not incorrectness. A stale page may still be right; it just has not been confirmed lately, and the knowledge base cannot tell the difference without help.
+Three distinct signals — never conflate them:
 
-Three distinct dates, which are routinely conflated and should not be:
+- **`updated`** — last write (agent edits bump this without verifying truth).
+- **`reviewed`** — last human confirmation (only a human sets this).
+- **`watch`** — source paths described by the page. Lint resolves each path to
+  its nearest enclosing git repo (including cloned upstream repos inside a
+  workspace) and flags commits newer than `reviewed` / `updated`. Note: on
+  upstream clones where old commits arrive via fast-forward or merge, a commit
+  date can predate the pull; pair `watch` with `repo@rev` pins in the prose so
+  revisions remain auditable.
 
-- **Updated** — when the page was last written. An agent rewrite bumps this and verifies nothing.
-- **Reviewed** — when a human last confirmed it. Only a human sets this; never fabricate it, and never set it as a side effect of an edit.
-- **Watched paths** — the source files the page describes. This is the sharpest signal available for notes about code, because a page about a module goes stale when the module changes, not when a calendar interval elapses. Record the paths in the page's frontmatter and let lint compare their last commit against the review date.
+Use `stale_after` for claims with a known horizon (pricing, version surveys).
+Keep large raw artifacts (benchmarks, transcripts, datasets) outside the wiki
+under a stable path/ID and cite only a bounded excerpt.
 
-Pages whose truth has a known horizon — a version comparison, a pricing claim, an "as of" survey — should carry an explicit expiry rather than relying on anyone noticing.
+## Retiring and deleting pages
 
-Large or sensitive evidence does not belong in the knowledge base at all. Benchmark output, logs, session dumps, exported datasets, and anything with credentials in it should live outside it under a stable identity, with the page carrying only that identity and a bounded excerpt. A hash identifies bytes only while those bytes are still retrievable, so record where they are, not just what they hashed to.
+Follow the page's lifecycle (see [schema.md](schema.md#page-lifecycles)):
 
-The strongest defense against staleness is upstream of all of this: do not write what can be derived. A page that inventories a directory or lists dependencies is stale the moment the code moves and will keep reading as authoritative. Keep the rationale, the pitfall, the trade-off, and the non-obvious mechanism; those age slowly, and when they do age it is meaningful.
+- **Record pages (`research`, `decision`) — retire visibly, never delete.**
+  Mark `superseded` (with a forward link to the replacement) or `archived`,
+  remove inbound links from Living pages and indexes, and keep the file so past
+  reasoning remains auditable.
+- **Living pages (`study`, `concept`, `reference`) — merge or archive.** When
+  merged into another page, remove stale inbound links and index entries;
+  archive if the system itself is decommissioned.
+- **Scratch pages (`capture`, `session-state`) — delete once absorbed.** Do not
+  keep spent scratch notes or one-off working drafts in the tree; git preserves
+  history without polluting grep.
 
-## Retiring pages
-
-Archive rather than delete: move to an archive location or mark the status, remove the inbound links so nothing routes to a dead conclusion, and drop the index entry. The file stays in git and stays readable by path. What must not survive is its appearance of currency.
-
-Superseded pages are a special case worth handling well. Keep the page, mark it, and link it forward to what replaced it. The reasoning that turned out wrong is often more instructive than the conclusion that replaced it, and a reader who finds the old page through a stale link needs to be told where to go.
-
-Pages that are never read are the quiet cost. During a lint, look for pages nothing links to, pages that no longer appear in any index, and subjects that were investigated once and never referenced again. Some should be merged into a page that is read; some should be archived. Carrying them costs index budget and dilutes search.
+During Lint, inspect orphan pages and unreferenced one-off notes: merge into a
+read page, retire visibly, or delete if scratch.
 
 ## When to reach for a search tool
 
-Names and indexes are deterministic: an explicit reference finds exactly what it names, with no false positives and no misses. Grep extends that to anything the index does not carry, and between them they handle the overwhelming majority of retrieval.
-
-Reach past them only for the case they genuinely lose: a large body of research where you do not yet know the vocabulary, and so cannot name the thing you are looking for or grep for it. That is where semantic search earns its cost — and it is a layer over the same Markdown, never a replacement for it. The knowledge base must remain fully usable with an editor, git, and grep, because that is what makes it portable across tools and readable in five years.
-
-Note also that these numbers and thresholds are asserted by the tools that publish them rather than independently measured. Treat them as reasonable defaults with a known origin, not as findings; if a project's index stays readable past the budget, that is information about the project.
+Deterministic navigation (index names + grep) handles almost all queries with
+zero false positives. Add semantic search only when the corpus reaches hundreds
+of pages whose vocabulary you do not know — and always as a replaceable layer
+over plain Markdown, git, and grep.
