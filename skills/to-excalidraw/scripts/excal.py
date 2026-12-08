@@ -55,7 +55,7 @@ SOFT_BG = {  # 外层大容器用的极浅底色（承托白底子卡，不抢�
 }
 TEXT, MUTED, DARK = '#1e1e1e', '#495057', '#343a40'
 _SHAPE_TYPES = ('rectangle', 'ellipse', 'diamond')
-_SUPPORTED_TYPES = ('rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'text', 'image')
+_SUPPORTED_TYPES = ('rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'text', 'image', 'frame')
 _SAFE_LINK_SCHEMES = ('', 'http', 'https', 'mailto')
 _NO_LINE_START = set('。，、；：！？）】》」』”’.,;:!?)]}%')
 _HEX_COLOR_RE = re.compile(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$')
@@ -262,8 +262,15 @@ def _file_sha256(path):
     return h.hexdigest()
 
 
+def _cache_root():
+    env_dir = os.environ.get('EXCAL_CACHE_DIR')
+    if env_dir:
+        return env_dir
+    return os.path.join(os.path.expanduser('~'), '.cache', 'excalidraw')
+
+
 def _snapshot_path(path, snap_dir=None):
-    snap_dir = snap_dir or os.path.join(tempfile.gettempdir(), 'excalidraw-snapshots')
+    snap_dir = snap_dir or os.path.join(_cache_root(), 'snapshots')
     key = hashlib.sha256(os.path.realpath(path).encode('utf-8')).hexdigest()[:16]
     return os.path.join(snap_dir, f'{key}.json')
 
@@ -317,7 +324,7 @@ def new_doc(elements=None):
 
 
 def backup(path, dest_dir=None):
-    dest_dir = dest_dir or os.path.join(tempfile.gettempdir(), 'excalidraw-backups')
+    dest_dir = dest_dir or os.path.join(_cache_root(), 'backups')
     os.makedirs(dest_dir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(path))[0]
     stamp = f'{time.strftime("%Y%m%d-%H%M%S")}-{time.time_ns() % 1_000_000:06d}'
@@ -327,8 +334,9 @@ def backup(path, dest_dir=None):
 
 
 def _remap_colliding_ids(new_elements, existing_ids, rng):
-    """重写与已有画布冲突的 ID，并同步更新本批元素内的所有内部引用。"""
+    """重写与已有画布冲突的元素 ID 与 groupIds，并同步更新本批元素内的所有内部引用。"""
     id_map = {}
+    group_map = {}
     used = set(existing_ids)
 
     def gen_id():
@@ -348,7 +356,12 @@ def _remap_colliding_ids(new_elements, existing_ids, rng):
         else:
             used.add(eid)
 
-    if not id_map:
+    for e in new_elements:
+        for gid in e.get('groupIds') or []:
+            if gid in existing_ids and gid not in group_map:
+                group_map[gid] = gen_id()
+
+    if not id_map and not group_map:
         return
 
     for e in new_elements:
@@ -365,7 +378,7 @@ def _remap_colliding_ids(new_elements, existing_ids, rng):
             if b and b.get('elementId') in id_map:
                 b['elementId'] = id_map[b['elementId']]
         if e.get('groupIds'):
-            e['groupIds'] = [id_map.get(g, g) for g in e['groupIds']]
+            e['groupIds'] = [group_map.get(g, id_map.get(g, g)) for g in e['groupIds']]
 
 
 class _StackLayout:
@@ -553,24 +566,61 @@ class Canvas:
         self._used_ids = set()
         self._source_path = None
         self._source_doc = None
+        self._source_sha256 = None
         self._existing_by_id = {}
         self._dirty_existing_ids = set()
         self._port_records = {}  # (shape_id, side) -> list of (arrow, role)
-        self._arrow_meta = {}  # arrow_id -> dict(a, b, side_a, side_b, label_el, label_offset, route, gap, curved)
+        self._arrow_meta = {}  # arrow_id -> dict(a, b, side_a, side_b, label_el, label_offset, route, gap, curved, elbow_shift)
 
     @classmethod
-    def open(cls, path, seed=None, font=5, roughness=0):
-        """打开已有画布做增量编辑：可查找并连接已有元素，commit() 原子保存并更新交付快照。"""
+    def open(cls, path, seed=None, font=None, roughness=None):
+        """打开已有画布做增量编辑：继承原画布主风格，占用全部已有 ID 与 groupId，commit() 原子保存。"""
         doc = load(path)
+        live = _live(doc)
+        if font is None:
+            fonts = [e.get('fontFamily') for e in live if e.get('type') == 'text' and e.get('fontFamily') is not None]
+            font = max(set(fonts), key=fonts.count) if fonts else 5
+        if roughness is None:
+            roughs = [e.get('roughness') for e in live if e.get('type') in _SHAPE_TYPES and e.get('roughness') is not None]
+            roughness = max(set(roughs), key=roughs.count) if roughs else 0
         cv = cls(seed=seed, font=font, roughness=roughness)
         cv._source_path = path
         cv._source_doc = doc
+        cv._source_sha256 = _file_sha256(path)
         for e in doc.get('elements', []):
             eid = e.get('id')
             if eid:
                 cv._used_ids.add(eid)
                 cv._existing_by_id[eid] = e
+            for gid in e.get('groupIds') or []:
+                cv._used_ids.add(gid)
+        # 登记已有箭头占用的连接边，避免增量连线与旧箭头起点完全重合
+        for e in live:
+            if e.get('type') != 'arrow' or not e.get('points'):
+                continue
+            pts = e['points']
+            for bk, role, pt in (('startBinding', 'start', pts[0]), ('endBinding', 'end', pts[-1])):
+                b = e.get(bk)
+                if not b or b.get('elementId') not in cv._existing_by_id:
+                    continue
+                shp = cv._existing_by_id[b['elementId']]
+                if shp.get('type') not in _SHAPE_TYPES:
+                    continue
+                ax, ay = _safe_num(e['x']) + _safe_num(pt[0]), _safe_num(e['y']) + _safe_num(pt[1])
+                side = cls._infer_side(shp, ax, ay)
+                cv._port_records.setdefault((shp['id'], side), []).append((e, role))
         return cv
+
+    @staticmethod
+    def _infer_side(shape, px, py):
+        x, y, w, h = _safe_num(shape['x']), _safe_num(shape['y']), _safe_num(shape['width']), _safe_num(shape['height'])
+        dists = {
+            'left': abs(px - x),
+            'right': abs(px - (x + w)),
+            'top': abs(py - y),
+            'bottom': abs(py - (y + h)),
+        }
+        return min(dists, key=dists.get)
 
     @property
     def existing(self):
@@ -579,9 +629,35 @@ class Canvas:
             return []
         return [e for e in self._source_doc.get('elements', []) if not e.get('isDeleted')]
 
+    def _all_live(self):
+        return list(self.existing) + [e for e in self.elements if not e.get('isDeleted')]
+
+    def resolve_shape(self, el):
+        """若传入的是文字元素，自动解析为其所属图形（containerId 容器或同组包含它的最小图形）。"""
+        if not el or el.get('type') != 'text':
+            return el
+        pool = self._all_live()
+        by_id = {e['id']: e for e in pool if 'id' in e}
+        cid = el.get('containerId')
+        if cid and cid in by_id and by_id[cid].get('type') in _SHAPE_TYPES:
+            return by_id[cid]
+        t_groups = set(el.get('groupIds') or [])
+        if t_groups:
+            same_group = [
+                r
+                for r in pool
+                if r.get('type') in _SHAPE_TYPES
+                and (t_groups & set(r.get('groupIds') or []))
+                and r['x'] <= el['x'] + 1 <= r['x'] + r['width']
+                and r['y'] <= el['y'] + 1 <= r['y'] + r['height']
+            ]
+            if same_group:
+                return min(same_group, key=lambda r: r['width'] * r['height'])
+        return el
+
     def find(self, text=None, id=None, type=None):
         """在已有元素（及当前新建元素）中查找目标元素；传 id 返回单个元素或 None，其余返回列表。"""
-        pool = list(self.existing) + [e for e in self.elements if not e.get('isDeleted')]
+        pool = self._all_live()
         if id is not None:
             for e in pool:
                 if e.get('id') == id:
@@ -597,6 +673,17 @@ class Canvas:
                     continue
             matches.append(e)
         return matches
+
+    def find_node(self, text):
+        """按文字查找对应可连接图形（自动把 label 或 card 标题文字解析为外层图形并去重）。"""
+        seen = set()
+        nodes = []
+        for t in self.find(text=text, type='text'):
+            shp = self.resolve_shape(t)
+            if shp and shp.get('id') not in seen:
+                seen.add(shp['id'])
+                nodes.append(shp)
+        return nodes
 
     def _id(self):
         while True:
@@ -879,7 +966,7 @@ class Canvas:
         raise ValueError(f'未知连接边: {side!r}（仅支持 auto/top/bottom/left/right）')
 
     @staticmethod
-    def _route_points(x1, y1, x2, y2, side_a, side_b, route):
+    def _route_points(x1, y1, x2, y2, side_a, side_b, route, elbow_shift=0.0):
         if route == 'straight':
             return [(x1, y1), (x2, y2)]
         horiz_a = side_a in ('left', 'right')
@@ -889,12 +976,12 @@ class Canvas:
         if horiz_a and horiz_b:
             if abs(y1 - y2) < 2:
                 return [(x1, y1), (x2, y2)]
-            mx = (x1 + x2) / 2
+            mx = (x1 + x2) / 2 + elbow_shift
             return [(x1, y1), (mx, y1), (mx, y2), (x2, y2)]
         if (not horiz_a) and (not horiz_b):
             if abs(x1 - x2) < 2:
                 return [(x1, y1), (x2, y2)]
-            my = (y1 + y2) / 2
+            my = (y1 + y2) / 2 + elbow_shift
             return [(x1, y1), (x1, my), (x2, my), (x2, y2)]
         if horiz_a and not horiz_b:
             return [(x1, y1), (x2, y1), (x2, y2)]
@@ -925,7 +1012,7 @@ class Canvas:
         eff_gap = min(gap, raw_dist / 4) if raw_dist > 0 else 0
         x1, y1 = self._edge_anchor(a, side_a, eff_gap, fa)
         x2, y2 = self._edge_anchor(b, side_b, eff_gap, fb)
-        abs_pts = self._route_points(x1, y1, x2, y2, side_a, side_b, meta['route'])
+        abs_pts = self._route_points(x1, y1, x2, y2, side_a, side_b, meta['route'], meta.get('elbow_shift', 0.0))
         x0, y0 = abs_pts[0]
         xs = [p[0] for p in abs_pts]
         ys = [p[1] for p in abs_pts]
@@ -947,11 +1034,29 @@ class Canvas:
         n = len(recs)
         if n <= 1:
             return
-        for idx, (arr, role) in enumerate(recs):
+        horiz_edge = side in ('top', 'bottom')
+
+        def sort_key(item):
+            arr, role = item
+            meta = self._arrow_meta.get(arr['id'])
+            if meta:
+                other = meta['b'] if role == 'start' else meta['a']
+                return (other['x'] + other['width'] / 2) if horiz_edge else (other['y'] + other['height'] / 2)
+            # 已有旧箭头按其端口在边上的实际坐标参与排序
+            pts = arr.get('points') or [[0, 0]]
+            pt = pts[0] if role == 'start' else pts[-1]
+            return (_safe_num(arr['x']) + _safe_num(pt[0])) if horiz_edge else (_safe_num(arr['y']) + _safe_num(pt[1]))
+
+        ordered = sorted(recs, key=sort_key)
+        self._port_records[(shape_id, side)] = ordered
+        for idx, (arr, role) in enumerate(ordered):
+            meta = self._arrow_meta.get(arr['id'])
+            if not meta:
+                continue  # 不挪动已有画布中的旧箭头，但为新箭头留出位置
             frac = (idx + 1) / (n + 1)
-            meta = self._arrow_meta[arr['id']]
             if role == 'start':
                 meta['frac_a'] = frac
+                meta['elbow_shift'] = (idx - (n - 1) / 2) * 14.0
             else:
                 meta['frac_b'] = frac
             self._update_arrow_geometry(arr)
@@ -976,7 +1081,11 @@ class Canvas:
         route='auto',
         curved=False,
     ):
-        """自动计算边缘锚点、多连线自动错开端口、按需正交折弯（route='auto'/'ortho'/'straight'），并建立双向绑定。"""
+        """自动计算边缘锚点、按对端几何位置排序错开端口、按需正交折弯，并建立双向绑定。
+        若传入的是容器/卡片内的文字元素，自动解析为其所属图形。
+        """
+        a = self.resolve_shape(a)
+        b = self.resolve_shape(b)
         acx, acy = a['x'] + a['width'] / 2, a['y'] + a['height'] / 2
         bcx, bcy = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         dx, dy = bcx - acx, bcy - acy
@@ -1076,20 +1185,20 @@ class Canvas:
         )
         return e
 
-    def zone(self, x, y, w, h, title, title_fs=22, color='gray', sw=1.5):
-        """分区：浅灰细虚线圆角框 + 左上角标题（框与标题同组）。"""
+    def zone(self, x, y, w, h, title, title_fs=22, color='gray', sw=1.5, bg='transparent'):
+        """分区：浅灰细虚线圆角框 + 左上角标题（框与标题同组，可配 SOFT_BG 极浅底）。"""
         stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
         g = self.group()
-        r = self.rect(x, y, w, h, stroke=stroke, dashed=True, sw=sw, group=g)
+        r = self.rect(x, y, w, h, stroke=stroke, bg=bg, dashed=True, sw=sw, group=g)
         self.text(x + 20, y + 16, title, title_fs, group=g)
         return r
 
     @contextmanager
-    def zone_wrap(self, x, y, w, title, pad=20, header_h=54, title_fs=22, color='gray', min_h=120, sw=1.5):
+    def zone_wrap(self, x, y, w, title, pad=20, header_h=54, title_fs=22, color='gray', min_h=120, sw=1.5, bg='transparent'):
         """自动包住子元素的分区上下文：with 块结束后按子元素底边自动回写分区高度。"""
         stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
         g = self.group()
-        r = self.rect(x, y, w, min_h, stroke=stroke, dashed=True, sw=sw, group=g)
+        r = self.rect(x, y, w, min_h, stroke=stroke, bg=bg, dashed=True, sw=sw, group=g)
         t = self.text(x + pad, y + 16, title, title_fs, group=g)
         start_idx = len(self.elements)
         box = _ZoneBox(r, t, x + pad, y + header_h, w - pad * 2, pad)
@@ -1129,14 +1238,14 @@ class Canvas:
         link=None,
         surface='clean',
         highlight=None,
-        highlight_color='red',
+        highlight_color='orange',
         sw=None,
     ):
         """三档视觉层级卡片（默认自动折行并整体编组；h=None 自动算高）：
-        - surface='clean'（默认）：纯白底 + 1.5px 语义细框 + 彩标题 + 深黑正文，适合 70%+ 普通节点
-        - surface='tint'：浅彩底 + 2px 语义框，克制用于全图 1–3 处核心枢纽/结论强调
-        - surface='muted'：极浅灰底 #f8f9fa + 1.5px 细框，用于次要补充信息
-        - highlight：底部强调句（默认红/橙点缀，如关键边界或核心取舍）
+        - surface='clean'（默认）：纯白底 + 1.5px 语义细框 + 彩标题 + 深黑正文
+        - surface='tint'：浅彩底 + 2px 语义框，用于核心枢纽/结论强调或按类着色表头
+        - surface='muted'：极浅色底（SOFT_BG[color]）+ 1.5px 细框，用于次要补充信息
+        - highlight：底部强调句（默认橙色，风险/底线请显式传 highlight_color='red'）
         """
         stroke, tint_bg = PALETTE[color] if isinstance(color, str) else color
         if surface == 'clean':
@@ -1185,21 +1294,30 @@ class Canvas:
         return r
 
     def save(self, path, overwrite=False):
-        """保存新画布并记录交付快照。若目标已存在且自上次交付后未被用户改过，允许直接重跑覆盖。"""
-        if os.path.exists(path) and not overwrite:
-            snap = load_snapshot(path)
-            if not snap or snap.get('sha256') != _file_sha256(path):
-                raise FileExistsError(
-                    f'{path} 已存在且与上次交付快照不同（或无快照）：已有画布请用 Canvas.open() / patch，不要覆盖用户改动'
-                )
+        """保存新画布并记录交付快照。若目标已存在且自上次交付后未被用户改过，先备份再允许重跑覆盖。"""
+        if self._source_doc is not None:
+            raise RuntimeError('当前画布由 Canvas.open() 打开，请调用 commit() 提交增量改动，禁止用 save() 覆盖旧画布')
+        if os.path.exists(path):
+            if not overwrite:
+                snap = load_snapshot(path)
+                if not snap or snap.get('sha256') != _file_sha256(path):
+                    raise FileExistsError(
+                        f'{path} 已存在且与上次交付快照不同（或无快照）：已有画布请用 Canvas.open() / patch，不要覆盖用户改动'
+                    )
+            backup(path)
         doc = new_doc(self.elements)
         dump(doc, path, record_snapshot=True)
         return path
 
     def commit(self):
-        """提交 Canvas.open(path) 的增量改动：先备份、递增被改已有元素版本、原子写盘并更新交付快照。"""
+        """提交 Canvas.open(path) 的增量改动：先校验磁盘文件未被中途修改，再备份、原子写盘并更新交付快照。"""
         if not self._source_path or self._source_doc is None:
             raise RuntimeError('commit() 仅用于 Canvas.open(path) 打开的画布；新画布请使用 save(path)')
+        if self._source_sha256 and os.path.exists(self._source_path):
+            if _file_sha256(self._source_path) != self._source_sha256:
+                raise RuntimeError(
+                    f'{self._source_path} 在 Canvas.open() 后已被外部修改，已中止 commit；请重新 open() 合并改动'
+                )
         bak = backup(self._source_path)
         ts = int(time.time() * 1000)
         for eid in self._dirty_existing_ids:
@@ -1209,16 +1327,21 @@ class Canvas:
             e['updated'] = ts
         self._source_doc['elements'].extend(self.elements)
         dump(self._source_doc, self._source_path, record_snapshot=True)
+        self._source_sha256 = _file_sha256(self._source_path)
         self.elements = []
         self._dirty_existing_ids.clear()
         return bak
 
     def append_to(self, path):
-        """兼容入口：先备份，自动解决 ID 冲突并补齐跨新旧元素的绑定，原子追加并更新交付快照。"""
+        """兼容入口：先备份，自动解决元素 ID 与 groupIds 冲突并补齐跨新旧元素绑定，原子追加并更新快照。"""
         bak = backup(path)
         doc = load(path)
         existing_by_id = {e['id']: e for e in doc.get('elements', []) if 'id' in e}
-        _remap_colliding_ids(self.elements, existing_by_id.keys(), self.rng)
+        existing_all_ids = set(existing_by_id.keys())
+        for e in doc.get('elements', []):
+            for gid in e.get('groupIds') or []:
+                existing_all_ids.add(gid)
+        _remap_colliding_ids(self.elements, existing_all_ids, self.rng)
 
         # 若新箭头通过 startBinding/endBinding 指向了已有元素，同步把反向绑定写回已有元素
         ts = int(time.time() * 1000)
@@ -1369,12 +1492,17 @@ def check_report(doc):
         if e['type'] == 'arrow':
             for k in ('startBinding', 'endBinding'):
                 b = e.get(k)
-                if b and (
-                    b['elementId'] not in by_id
-                    or by_id[b['elementId']].get('isDeleted')
-                    or {'type': 'arrow', 'id': e['id']} not in (by_id[b['elementId']].get('boundElements') or [])
+                if not b:
+                    continue
+                target = by_id.get(b['elementId'])
+                if (
+                    not target
+                    or target.get('isDeleted')
+                    or {'type': 'arrow', 'id': e['id']} not in (target.get('boundElements') or [])
                 ):
                     errors.append(f'箭头 {e["id"]} 的 {k} 单向绑定')
+                elif target.get('type') == 'text' and target.get('containerId'):
+                    errors.append(f'箭头 {e["id"]} 的 {k} 错误绑定到了容器内文字 {target["id"]}，应绑定到所属图形')
 
     shapes = [e for e in live if e['type'] in _SHAPE_TYPES]
     texts = [e for e in live if e['type'] == 'text']
@@ -1412,15 +1540,15 @@ def check_report(doc):
             continue
         btype = box['type']
         if btype == 'diamond':
-            max_w = box['width'] * 0.65
-            max_h = box['height'] * 0.65
+            max_w = max(24.0, box['width'] * 0.55)
+            max_h = max(24.0, box['height'] * 0.55)
             if t['width'] > max_w or t['height'] > max_h:
                 errors.append(
                     f'菱形内文字超出可用区：「{t["text"][:16]}」宽 {round(t["width"])}px > {round(max_w)}px'
                 )
         elif btype == 'ellipse':
-            max_w = box['width'] / math.sqrt(2) + 4
-            max_h = box['height'] / math.sqrt(2) + 4
+            max_w = max(24.0, box['width'] / math.sqrt(2) - 8)
+            max_h = max(24.0, box['height'] / math.sqrt(2) - 8)
             if t['width'] > max_w or t['height'] > max_h:
                 errors.append(
                     f'椭圆内文字超出可用区：「{t["text"][:16]}」宽 {round(t["width"])}px > {round(max_w)}px'
@@ -1444,17 +1572,30 @@ def check_report(doc):
                     f'「{tj["text"][:12]}」({round(bj[0])},{round(bj[1])})'
                 )
 
-    # 3. 形状部分重叠检测（允许容器完整嵌套，拦截两张卡片或同级节点互相压住）
+    # 3. 形状部分重叠检测（告警级：允许容器嵌套与刻意压角徽标，--strict 时拦截）
     s_boxes = [(s, _element_bounds(s)) for s in shapes]
     for i in range(len(s_boxes)):
         si, bi = s_boxes[i]
         for j in range(i + 1, len(s_boxes)):
             sj, bj = s_boxes[j]
             if _boxes_overlap(bi, bj, margin=2.0) and not _box_contains(bi, bj) and not _box_contains(bj, bi):
-                errors.append(
+                warnings.append(
                     f'形状部分重叠：{si["type"]} {si["id"][:8]}({round(bi[0])},{round(bi[1])}) 与 '
                     f'{sj["type"]} {sj["id"][:8]}({round(bj[0])},{round(bj[1])})'
                 )
+
+    # 4. 线上标签压住端点节点检测（告警级）
+    for t, tb in t_boxes:
+        cid = t.get('containerId')
+        if not cid or cid not in by_id or by_id[cid].get('type') != 'arrow':
+            continue
+        arr = by_id[cid]
+        for bk in ('startBinding', 'endBinding'):
+            end_id = (arr.get(bk) or {}).get('elementId')
+            if end_id and end_id in by_id and by_id[end_id].get('type') in _SHAPE_TYPES:
+                sb = _element_bounds(by_id[end_id])
+                if _boxes_overlap(tb, sb, margin=1.0):
+                    warnings.append(f'线上标签「{t["text"][:12]}」压住端点形状 {end_id[:8]}（节点间隙偏窄）')
 
     # 4. 箭头穿越无关节点检测（告警级，给出明确 id）
     for e in live:
@@ -1603,9 +1744,13 @@ def _arrow_head_svg(x1, y1, x2, y2, color, sw, kind='arrow'):
     )
 
 
-def _svg_font_family(font_id):
-    if font_id == 3:
+def _svg_font_family(font_id, has_embedded_fonts=False):
+    if font_id in (3, 8):
         return 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+    if font_id in (2, 6, 9, 10):
+        return 'PingFang SC, Microsoft YaHei, -apple-system, sans-serif'
+    if has_embedded_fonts:
+        return 'Excalifont, Xiaolai, Xiaolai SC, PingFang SC, Microsoft YaHei, sans-serif'
     return 'PingFang SC, Microsoft YaHei, -apple-system, sans-serif'
 
 
@@ -1619,19 +1764,22 @@ def _svg_wrap_transform(e, body):
     return f'<g transform="rotate({deg:.2f} {cx:.2f} {cy:.2f})">{body}</g>'
 
 
-def _render_clean_svg(doc, vx, vy, vw, vh):
+def _render_clean_svg(doc, vx, vy, vw, vh, font_css=''):
     """消毒的静态矢量 SVG 渲染器（用于 export-svg 与 <noscript> 兜底；遵循数组 z-order）。"""
     live = _live(doc)
     by_id = {e['id']: e for e in live if 'id' in e}
     files = doc.get('files') or {}
     bg_color = _safe_color((doc.get('appState') or {}).get('viewBackgroundColor'), '#ffffff')
     vx, vy, vw, vh = _safe_num(vx), _safe_num(vy), _safe_num(vw, 100.0), _safe_num(vh, 100.0)
+    has_embedded = bool(font_css)
 
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{vh:.0f}" '
         f'viewBox="{vx:.1f} {vy:.1f} {vw:.1f} {vh:.1f}">',
-        f'<rect x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" fill="{escape(bg_color)}"/>',
     ]
+    if font_css:
+        out.append(f'<defs><style>{font_css}</style></defs>')
+    out.append(f'<rect x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" fill="{escape(bg_color)}"/>')
 
     def wrap_link(e, body):
         href = _safe_href(e.get('link'))
@@ -1673,7 +1821,7 @@ def _render_clean_svg(doc, vx, vy, vw, vh):
             for i, line in enumerate(str(e.get('text', '')).split('\n'))
         )
         parts.append(
-            f'<text y="{y:.2f}" font-family="{_svg_font_family(e.get("fontFamily"))}" '
+            f'<text y="{y:.2f}" font-family="{_svg_font_family(e.get("fontFamily"), has_embedded)}" '
             f'font-size="{fs:.2f}" fill="{col}" style="white-space:pre"{anchor} xml:space="preserve">{spans}</text>'
         )
         return wrap_link(e, _svg_wrap_transform(e, ''.join(parts)))
@@ -1748,27 +1896,38 @@ def _render_clean_svg(doc, vx, vy, vw, vh):
                     f'<text x="{x + max(w, 60) / 2:.2f}" y="{y + max(h, 32) / 2 + 5:.2f}" font-size="13" '
                     f'fill="#868e96" text-anchor="middle">[image 缺失]</text></g>'
                 )
+        elif etype == 'frame':
+            fname = escape(str(e.get('name') or 'Frame'))
+            out.append(
+                f'<g><rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="8" '
+                f'fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="6 4"/>'
+                f'<text x="{x + 6:.2f}" y="{y - 6:.2f}" font-size="13" fill="#868e96" '
+                f'font-family="{_svg_font_family(2)}">{fname}</text></g>'
+            )
         else:
             pw, ph = max(w, 96.0), max(h, 36.0)
             out.append(
                 f'<g><rect x="{x:.2f}" y="{y:.2f}" width="{pw:.2f}" height="{ph:.2f}" '
-                f'rx="6" fill="#fff9db" stroke="#e8590c" stroke-dasharray="6 4"/>'
-                f'<text x="{x + pw / 2:.2f}" y="{y + ph / 2 + 5:.2f}" font-size="13" '
-                f'fill="#e8590c" text-anchor="middle">[暂不支持: {escape(str(etype))}]</text></g>'
+                f'rx="6" fill="none" stroke="#e8590c" stroke-width="1.5" stroke-dasharray="6 4"/>'
+                f'<rect x="{x + 4:.2f}" y="{y + 4:.2f}" width="{min(pw - 8, 136):.2f}" height="20" '
+                f'rx="4" fill="#fff4e6" opacity="0.92"/>'
+                f'<text x="{x + 10:.2f}" y="{y + 18:.2f}" font-size="12" '
+                f'fill="#c2410c">[暂不支持: {escape(str(etype))}]</text></g>'
             )
 
     out.append('</svg>')
     return '\n'.join(out)
 
 
-def export_svg(doc, out_path, padding=40):
-    """导出紧边界消毒矢量 SVG（非正方形裁剪，适合嵌入 Markdown 或 to-html）。"""
+def export_svg(doc, out_path, padding=40, embed_fonts='none'):
+    """导出紧边界消毒矢量 SVG（默认规整无字体，可传 embed_fonts='auto' 内联手写字体）。"""
     live = _live(doc)
     x0, y0, x1, y1 = _doc_bounds(live)
     pad = _safe_num(padding, 40.0)
     vx, vy = x0 - pad, y0 - pad
     vw, vh = max(100.0, (x1 - x0) + pad * 2), max(100.0, (y1 - y0) + pad * 2)
-    _atomic_write_text(out_path, _render_clean_svg(doc, vx, vy, vw, vh) + '\n')
+    font_css, _ = _build_embedded_font_css(doc, embed_fonts=embed_fonts)
+    _atomic_write_text(out_path, _render_clean_svg(doc, vx, vy, vw, vh, font_css=font_css) + '\n')
     return out_path
 
 
@@ -1798,28 +1957,34 @@ def _preview_via_chrome(doc, out_dir, name, max_px=3000, padding=40):
         return None
     live = _live(doc)
     x0, y0, x1, y1 = _doc_bounds(live)
-    vw = max(240, int(math.ceil((x1 - x0) + padding * 2)))
-    vh = max(200, int(math.ceil((y1 - y0) + padding * 2)))
+    vw = max(120, int(math.ceil((x1 - x0) + padding * 2)))
+    vh = max(120, int(math.ceil((y1 - y0) + padding * 2)))
     scale = min(1.0, max_px / max(vw, vh))
-    win_w = max(240, int(math.ceil(vw * scale)))
-    win_h = max(200, int(math.ceil(vh * scale)))
+    # 适配 Chrome 158 新版 headless 窗口最小宽 500 与窗口外框约 87px 高度差，且 preview_mode 固定左上角 0,0 对齐防裁切
+    target_w = max(120, int(math.ceil(vw * scale)))
+    target_h = max(120, int(math.ceil(vh * scale)))
+    win_w = max(500, target_w)
+    win_h = target_h + 120
 
     os.makedirs(out_dir, exist_ok=True)
     html_path = os.path.join(out_dir, f'.{name}-preview.html')
     png_path = os.path.join(out_dir, f'{name}.png')
-    render_html(doc, html_path, title=name, padding=padding, preview_mode=True)
+    render_html(doc, html_path, title=name, padding=padding, preview_mode=True, preview_scale=scale)
+    cmd = [
+        chrome,
+        '--headless=new',
+        '--disable-gpu',
+        '--hide-scrollbars',
+        '--virtual-time-budget=2000',
+        f'--window-size={win_w},{win_h}',
+        f'--screenshot={png_path}',
+    ]
+    if hasattr(os, 'geteuid') and os.geteuid() == 0:
+        cmd.append('--no-sandbox')
+    cmd.append(f'file://{os.path.abspath(html_path)}')
     try:
         res = subprocess.run(
-            [
-                chrome,
-                '--headless=new',
-                '--disable-gpu',
-                '--no-sandbox',
-                '--hide-scrollbars',
-                f'--window-size={win_w},{win_h}',
-                f'--screenshot={png_path}',
-                f'file://{os.path.abspath(html_path)}',
-            ],
+            cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=25,
@@ -1903,17 +2068,21 @@ def find_pyftsubset():
 
 
 def find_cjk_font():
-    """查找本机小赖字体（Xiaolai）或开源中文手写字体（支持 EXCAL_CJK_FONT 覆盖）。"""
+    """查找本机小赖字体（Xiaolai）或开源中文手写字体（支持 EXCAL_CJK_FONT 覆盖，优先 Regular 字重）。"""
     env_font = os.environ.get('EXCAL_CJK_FONT')
     if env_font and os.path.isfile(env_font):
         return env_font
     search_patterns = [
+        '~/Library/Fonts/Xiaolai*Regular*.ttf',
         '~/Library/Fonts/Xiaolai*.ttf',
         '~/Library/Fonts/Xiaolai*.otf',
+        '/Library/Fonts/Xiaolai*Regular*.ttf',
         '/Library/Fonts/Xiaolai*.ttf',
         '/Library/Fonts/Xiaolai*.otf',
-        '~/.local/share/fonts/Xiaolai*.ttf',
+        '~/.local/share/fonts/**/Xiaolai*Regular*.ttf',
         '~/.local/share/fonts/**/Xiaolai*.ttf',
+        '~/Library/Fonts/LXGWWenKai*Regular*.ttf',
+        '/Library/Fonts/LXGWWenKai*Regular*.ttf',
         '~/Library/Fonts/LXGWWenKai*.ttf',
         '/Library/Fonts/LXGWWenKai*.ttf',
     ]
@@ -1931,54 +2100,64 @@ def _collect_non_ascii_chars(doc):
             for ch in str(e.get('text') or ''):
                 if ord(ch) > 0x7F:
                     chars.add(ch)
+        elif e.get('type') == 'frame' and e.get('name'):
+            for ch in str(e['name']):
+                if ord(ch) > 0x7F:
+                    chars.add(ch)
     return ''.join(sorted(chars))
 
 
 def _subset_cjk_woff2(font_path, chars):
-    """用 pyftsubset 只把当前画布用到的非 ASCII 字符裁成轻量 .woff2 字节流。"""
+    """用 pyftsubset 只把当前画布用到的非 ASCII 字符裁成轻量 .woff2 字节流；失败时安全返回 None。"""
     pyftsubset = find_pyftsubset()
     if not pyftsubset or not font_path or not chars:
         return None
-    with tempfile.TemporaryDirectory(prefix='excal-font-') as td:
-        txt_path = os.path.join(td, 'chars.txt')
-        out_path = os.path.join(td, 'subset.woff2')
-        with open(txt_path, 'w', encoding='utf-8') as f:
-            f.write(' ' + chars)
-        res = subprocess.run(
-            [
-                pyftsubset,
-                font_path,
-                f'--text-file={txt_path}',
-                '--flavor=woff2',
-                f'--output-file={out_path}',
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=20,
-            check=False,
-        )
-        if res.returncode == 0 and os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
-            with open(out_path, 'rb') as f:
-                return f.read()
+    try:
+        with tempfile.TemporaryDirectory(prefix='excal-font-') as td:
+            txt_path = os.path.join(td, 'chars.txt')
+            out_path = os.path.join(td, 'subset.woff2')
+            with open(txt_path, 'w', encoding='utf-8') as f:
+                f.write(' ' + chars)
+            res = subprocess.run(
+                [
+                    pyftsubset,
+                    font_path,
+                    f'--text-file={txt_path}',
+                    '--flavor=woff2',
+                    f'--output-file={out_path}',
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+                check=False,
+            )
+            if res.returncode == 0 and os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
+                with open(out_path, 'rb') as f:
+                    return f.read()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
     return None
 
 
 def _build_embedded_font_css(doc, embed_fonts='auto'):
-    """生成离线内联 @font-face CSS：
-    - Excalifont（24 KB，仓库内置）负责拉丁字母、数字与常用标点；
-    - Xiaolai（按当前画布字符动态子集化，约 20–50 KB）负责中文手写字形；
-    无本地字体或 pyftsubset 时在 auto 模式下无感回退至系统手写体。
+    """返回 (css_str, status_msg)。
+    - Excalifont（24 KB，SIL OFL-1.1，仓库内置）负责拉丁字母、数字与常用标点；
+    - Xiaolai（按当前画布字符动态子集化，约 200 B/字）负责中文手写字形；
+    auto 模式下缺少工具或子集化失败时平滑降级并给出清晰状态说明。
     """
     if embed_fonts == 'none':
-        return ''
-    rules = []
+        return '', 'disabled'
+    rules = ['/* Embedded fonts: Excalifont (SIL OFL 1.1) & optional Xiaolai subset (SIL OFL 1.1) */']
+    parts = []
     excali_path = os.path.join(_ASSETS_DIR, 'Excalifont-Regular.woff2')
     if os.path.isfile(excali_path):
-        b64 = base64.b64encode(_read_asset_bytes('Excalifont-Regular.woff2')).decode('ascii')
+        raw_ex = _read_asset_bytes('Excalifont-Regular.woff2')
+        b64 = base64.b64encode(raw_ex).decode('ascii')
         rules.append(
             "@font-face{font-family:'Excalifont';font-style:normal;font-weight:400;font-display:block;"
             f"src:url(data:font/woff2;base64,{b64}) format('woff2');}}"
         )
+        parts.append(f'Excalifont({len(raw_ex) // 1024}KB)')
 
     cjk_chars = _collect_non_ascii_chars(doc)
     if cjk_chars:
@@ -1990,22 +2169,29 @@ def _build_embedded_font_css(doc, embed_fonts='auto'):
                 "@font-face{font-family:'Xiaolai';font-style:normal;font-weight:400;font-display:block;"
                 f"src:url(data:font/woff2;base64,{cjk_b64}) format('woff2');}}"
             )
+            parts.append(f'Xiaolai({len(cjk_chars)}字,{len(subset_bytes) // 1024}KB)')
         elif embed_fonts == 'always':
             raise RuntimeError(
                 'embed_fonts=always 需要本机安装小赖字体（brew install --cask font-xiaolai）与 '
                 'pyftsubset（uv tool install "fonttools[woff]"）'
             )
-    return '\n'.join(rules)
+        else:
+            reason = '未检测到小赖字体' if not cjk_font else 'pyftsubset 不可用或子集化失败'
+            parts.append(f'中文未内联({reason}，将回退系统手写体)')
+    return '\n'.join(rules), ' + '.join(parts) if parts else 'none'
 
 
-def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed_fonts='auto'):
+def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed_fonts='auto', preview_scale=1.0, font_report=None):
     """将 .excalidraw 渲染为完全离线、零 React 的单文件交互 HTML（内置 Rough.js 手绘引擎与手写字体）。"""
     page_title = title or _infer_title(doc, out_path)
     pad = _safe_num(padding, 48.0)
+    pscale = max(0.1, min(2.0, _safe_num(preview_scale, 1.0)))
     rough_js = _read_asset('rough.min.js')
     viewer_css = _read_asset('viewer.css')
     viewer_js = _read_asset('viewer.js')
-    font_css = _build_embedded_font_css(doc, embed_fonts=embed_fonts)
+    font_css, font_status = _build_embedded_font_css(doc, embed_fonts=embed_fonts)
+    if isinstance(font_report, dict):
+        font_report['status'] = font_status
     font_style_tag = f'\n<style id="embedded-fonts">\n{font_css}\n</style>' if font_css else ''
 
     # 全量转义 <、>、& 与 Unicode 行分隔符，彻底杜绝 <!-- + <script 双重转义截断
@@ -2039,7 +2225,7 @@ def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed
 {viewer_css}
 </style>
 </head>
-<body{body_cls} data-filename="{escape(filename_stem, quote=True)}" data-padding="{pad:.0f}">
+<body{body_cls} data-filename="{escape(filename_stem, quote=True)}" data-padding="{pad:.0f}" data-preview-scale="{pscale:.4f}">
   <header class="toolbar" role="toolbar" aria-label="画布工具栏">
     <div class="toolbar-left">
       <span class="doc-title" title="{escape(page_title, quote=True)}">{escape(page_title)}</span>
@@ -2054,7 +2240,7 @@ def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed
       <button type="button" id="btn-actual" title="100% 原始比例 (1)">100%</button>
     </div>
     <div class="toolbar-right">
-      <button type="button" id="btn-style" class="is-active" title="切换风格：利落手绘 / 草图手绘 / 规整矢量">利落手绘</button>
+      <button type="button" id="btn-style" class="is-active" title="切换风格：原样 / 草图手绘 / 规整矢量">原样</button>
       <button type="button" id="btn-grid" class="is-active" title="显示或隐藏点阵网格">网格</button>
       <button type="button" id="btn-export-svg" title="导出当前渲染的 SVG 文件">导出 SVG</button>
       <button type="button" id="btn-export-json" title="下载原始 .excalidraw 源文件">下载源码</button>
@@ -2112,6 +2298,12 @@ def _main(argv=None):
     a.add_argument('file')
     a.add_argument('-o', '--output', required=True, help='输出 .svg 路径')
     a.add_argument('--padding', type=float, default=40.0, help='画布外边距（px，默认 40）')
+    a.add_argument(
+        '--embed-fonts',
+        choices=('none', 'auto', 'always'),
+        default='none',
+        help='SVG 字体策略：none（默认轻量系统字体）、auto、always',
+    )
 
     a = sub.add_parser('render', help='渲染离线单文件交互 HTML（Rough.js 手绘，零 React）')
     a.add_argument('file')
@@ -2140,15 +2332,16 @@ def _main(argv=None):
     if args.cmd == 'preview':
         doc = load(args.file)
         _emit_unsupported_warning(doc)
-        print(
-            render_preview(
-                doc,
-                args.out,
-                args.name,
-                tuple(args.region) if args.region else None,
-                engine=args.engine,
-            )
+        out = render_preview(
+            doc,
+            args.out,
+            args.name,
+            tuple(args.region) if args.region else None,
+            engine=args.engine,
         )
+        used_engine = 'chrome' if out.endswith('.png') and not out.endswith('.svg.png') else ('qlmanage' if out.endswith('.svg.png') else 'svg')
+        print(f'preview: engine={used_engine}', file=sys.stderr)
+        print(out)
     elif args.cmd == 'check':
         rep = check_report(load(args.file))
         for msg in rep['errors']:
@@ -2163,13 +2356,30 @@ def _main(argv=None):
     elif args.cmd == 'export-svg':
         doc = load(args.file)
         _emit_unsupported_warning(doc)
-        print(export_svg(doc, args.output, padding=args.padding))
+        print(export_svg(doc, args.output, padding=args.padding, embed_fonts=args.embed_fonts))
     elif args.cmd == 'render':
         doc = load(args.file)
         _emit_unsupported_warning(doc)
-        print(render_html(doc, args.output, title=args.title, padding=args.padding, embed_fonts=args.embed_fonts))
+        frep = {}
+        out = render_html(
+            doc, args.output, title=args.title, padding=args.padding, embed_fonts=args.embed_fonts, font_report=frep
+        )
+        print(f'fonts: {frep.get("status", "unknown")}', file=sys.stderr)
+        print(out)
     elif args.cmd == 'edits':
-        rows = edits(load(args.file), load(args.baseline) if args.baseline else None, path=args.file)
+        doc = load(args.file)
+        if args.baseline:
+            base_doc = load(args.baseline)
+            print(f'基线：指定文件 {args.baseline}')
+        else:
+            snap = load_snapshot(args.file)
+            if snap and isinstance(snap.get('doc'), dict):
+                base_doc = snap['doc']
+                print('基线：上次交付快照')
+            else:
+                base_doc = None
+                print('基线：无交付快照，回退 version > 1（用户在 Excalidraw 重新保存后会批量抬高版本，仅供参考）')
+        rows = edits(doc, base_doc)
         for state, e in rows:
             snippet = (e.get('text') or '').replace('\n', '⏎')[:24]
             print(f'{state:8} {e["type"]:10} v{e.get("version", 1):<4} ({round(e["x"])}, {round(e["y"])}) {snippet}')

@@ -86,18 +86,19 @@
   var filenameStem = document.body.getAttribute('data-filename') || 'diagram';
   var PADDING = Math.max(0, safeNum(document.body.getAttribute('data-padding'), 48));
   var isPreview = document.body.classList.contains('is-preview');
+  var previewScale = Math.max(0.1, Math.min(2.0, safeNum(document.body.getAttribute('data-preview-scale'), 1)));
 
   var RENDER_MODES = [
-    { id: 'crisp', label: '利落手绘' },
-    { id: 'sketch', label: '草图手绘' },
-    { id: 'clean', label: '规整矢量' },
+    { id: 'original', label: '原样' },
+    { id: 'sketch', label: '草图' },
+    { id: 'clean', label: '规整' },
   ];
 
   var state = {
     scale: 1,
     tx: 0,
     ty: 0,
-    renderMode: 'crisp',
+    renderMode: 'original',
     showGrid: !isPreview,
     bounds: { x: 0, y: 0, width: 800, height: 600 },
     pointers: new Map(),
@@ -270,26 +271,19 @@
     var effBowing = 0;
     var disableMulti = true;
 
-    if (mode === 'crisp') {
-      // 利落手绘：单道微弧细框（无双描边毛边），小徽章/图例零抖动，箭头保留轻微手绘感
-      if (isEdge) {
-        effRough = Math.min(Math.max(rawRough, 0), 0.65);
-        effBowing = 0.55;
-      } else if (isSmall) {
-        effRough = 0;
-        effBowing = 0;
-      } else {
-        effRough = Math.min(Math.max(rawRough, 0), 0.35);
-        effBowing = effRough > 0 ? 0.35 : 0;
-      }
-      disableMulti = true;
+    if (mode === 'original') {
+      // 原样模式：忠实遵循元素自身的 roughness（自生成画布形状=0/箭头=1，第三方画布按原意图呈现）
+      var clamped = Math.min(Math.max(rawRough, 0), 2.5);
+      effRough = isSmall ? clamped * 0.35 : clamped;
+      effBowing = effRough > 0 ? Math.min(1, effRough) : 0;
+      disableMulti = effRough === 0 || isNonSolidStroke || isSmall;
     } else if (mode === 'sketch') {
-      // 草图手绘：经典 Excalidraw 笔触；小元素与虚线仍关闭双描边防发毛
+      // 草图模式：强制经典 Excalidraw 手绘笔触；小元素与虚线仍关闭双描边防发毛
       effRough = isSmall ? 0.35 : Math.max(rawRough, 1.0);
       effBowing = isSmall ? 0.4 : 1.0;
       disableMulti = isSmall || isNonSolidStroke;
     } else {
-      // 规整矢量：纯干净几何线
+      // 规整模式：零抖动几何矢量
       effRough = 0;
       effBowing = 0;
       disableMulti = true;
@@ -303,7 +297,7 @@
       bowing: effBowing,
       preserveVertices: true,
       disableMultiStroke: disableMulti,
-      disableMultiStrokeFill: mode !== 'sketch',
+      disableMultiStrokeFill: mode === 'clean' || effRough === 0,
     };
 
     if (allowFill !== false) {
@@ -325,13 +319,19 @@
   }
 
   function fontStack(fontFamily) {
-    if (fontFamily === 3) {
+    // 对齐 Excalidraw 官方字体 ID：3 Cascadia / 8 Comic Shanns 为等宽；2 Helvetica / 6 Nunito / 9 Liberation / 10 Assistant 为无衬线
+    if (fontFamily === 3 || fontFamily === 8) {
       return 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
     }
-    if (fontFamily === 2 || state.renderMode === 'clean') {
+    if (
+      state.renderMode === 'clean' ||
+      fontFamily === 2 ||
+      fontFamily === 6 ||
+      fontFamily === 9 ||
+      fontFamily === 10
+    ) {
       return '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     }
-    // 利落手绘与草图手绘模式：官方 Excalifont + Xiaolai（按图子集化或本机安装），逐级回退手写体
     return '"Excalifont", "Xiaolai", "Xiaolai SC", "LXGW WenKai", "Hannotate SC", "HanziPen SC", "Segoe Print", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   }
 
@@ -342,15 +342,16 @@
     var size = Math.max(11, sw * 4.8);
     var color = safeColor(e.strokeColor, '#1e1e1e');
     var isClean = state.renderMode === 'clean';
-    var isCrisp = state.renderMode === 'crisp';
+    var rawRough = safeNum(e.roughness, 1);
+    var effRough = isClean ? 0 : state.renderMode === 'sketch' ? Math.max(rawRough, 1.0) : Math.min(rawRough, 1.0);
     var baseOpts = {
       seed: Math.max(1, Math.floor(safeNum(e.seed, 1))) + 17,
       stroke: color,
       strokeWidth: sw,
-      roughness: isClean ? 0 : isCrisp ? 0.45 : Math.min(safeNum(e.roughness, 1), 1.0),
-      bowing: isClean ? 0 : 0.4,
+      roughness: effRough,
+      bowing: effRough > 0 ? 0.5 : 0,
       preserveVertices: true,
-      disableMultiStroke: isClean || isCrisp,
+      disableMultiStroke: isClean || effRough < 0.8,
     };
 
     if (kind === 'dot' || kind === 'circle' || kind === 'circle_outline') {
@@ -543,7 +544,39 @@
     return wrapNode(e, g);
   }
 
+  function renderFrame(e) {
+    var x = safeNum(e.x, 0);
+    var y = safeNum(e.y, 0);
+    var w = Math.max(safeNum(e.width, 0), 40);
+    var h = Math.max(safeNum(e.height, 0), 40);
+    var g = svgEl('g');
+    g.appendChild(
+      svgEl('rect', {
+        x: x.toFixed(2),
+        y: y.toFixed(2),
+        width: w.toFixed(2),
+        height: h.toFixed(2),
+        rx: 8,
+        fill: 'none',
+        stroke: '#adb5bd',
+        'stroke-width': 1.5,
+        'stroke-dasharray': '6 4',
+      })
+    );
+    var t = svgEl('text', {
+      x: (x + 6).toFixed(2),
+      y: (y - 6).toFixed(2),
+      fill: '#868e96',
+      'font-size': 13,
+      'font-family': fontStack(2),
+    });
+    t.textContent = String(e.name || 'Frame');
+    g.appendChild(t);
+    return wrapNode(e, g);
+  }
+
   function renderPlaceholder(e, label) {
+    // 透明底虚线框 + 左上角小徽章，绝不遮挡底层已有内容
     var x = safeNum(e.x, 0);
     var y = safeNum(e.y, 0);
     var w = Math.max(safeNum(e.width, 0), 96);
@@ -556,18 +589,28 @@
         width: w.toFixed(2),
         height: h.toFixed(2),
         rx: 6,
-        fill: '#fff9db',
+        fill: 'none',
         stroke: '#e8590c',
         'stroke-width': 1.5,
         'stroke-dasharray': '6 4',
       })
     );
+    g.appendChild(
+      svgEl('rect', {
+        x: (x + 4).toFixed(2),
+        y: (y + 4).toFixed(2),
+        width: Math.min(w - 8, 148).toFixed(2),
+        height: 20,
+        rx: 4,
+        fill: '#fff4e6',
+        opacity: '0.92',
+      })
+    );
     var t = svgEl('text', {
-      x: (x + w / 2).toFixed(2),
-      y: (y + h / 2 + 5).toFixed(2),
+      x: (x + 10).toFixed(2),
+      y: (y + 18).toFixed(2),
       fill: '#c2410c',
-      'font-size': 13,
-      'text-anchor': 'middle',
+      'font-size': 12,
       'font-family': fontStack(2),
     });
     t.textContent = label;
@@ -710,6 +753,8 @@
         } else {
           contentLayer.appendChild(renderPlaceholder(e, '[image 缺失]'));
         }
+      } else if (e.type === 'frame') {
+        contentLayer.appendChild(renderFrame(e));
       } else {
         var ut = String(e.type || 'unknown');
         unsupportedCounts[ut] = (unsupportedCounts[ut] || 0) + 1;
@@ -901,7 +946,7 @@
       ev.preventDefault();
       if (ev.ctrlKey || ev.metaKey) {
         var clamped = Math.max(-120, Math.min(120, ev.deltaY));
-        var factor = Math.exp(-clamped * 0.008);
+        var factor = Math.exp(-clamped * 0.0045);
         zoomAt(factor, ev.clientX, ev.clientY);
       } else {
         state.tx -= ev.deltaX;
@@ -995,5 +1040,13 @@
   }
 
   renderScene();
-  fitToScreen();
+  if (isPreview) {
+    // 预览截图模式：固定左上角 (0,0) 与后端下发的比例，不受 headless 视口最小宽/标题栏差值影响
+    state.scale = previewScale;
+    state.tx = 0;
+    state.ty = 0;
+    applyTransform();
+  } else {
+    fitToScreen();
+  }
 })();

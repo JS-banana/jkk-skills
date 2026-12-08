@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(SKILL_ROOT, 'scripts'))
 from excal import DARK, MUTED, PALETTE, SOFT_BG, Canvas  # noqa: E402
 
 OUT = sys.argv[1]
-cv = Canvas(seed=1)  # 仅新建画布可用固定 seed；增量编辑已有画布请用 Canvas.open(OUT)
+cv = Canvas()  # 默认随机 seed 防撞 ID；增量编辑已有画布请用 Canvas.open(OUT)
 
 # ---- 顶栏：标题、一句话总述与图例 ----
 cv.text(40, 30, '示例架构总览', 40)

@@ -216,6 +216,7 @@ body.is-preview .hint-pill {
 
 body.is-preview .stage {
   top: 0;
+  overflow: visible;
   background: #ffffff !important;
   background-image: none !important;
 }
