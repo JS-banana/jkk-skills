@@ -237,6 +237,28 @@ class TestSecurityAndExports(unittest.TestCase):
             parsed = json.loads(payload)
             self.assertEqual(parsed['elements'][1]['text'], dangerous)
 
+    def test_render_html_embed_fonts_modes(self):
+        cv = excal.Canvas(seed=13)
+        box = cv.rect(40, 40, 260, 80)
+        cv.label(box, 'Excalidraw 手绘字体', 16)
+        doc = excal.new_doc(cv.elements)
+
+        with tempfile.TemporaryDirectory() as td:
+            none_path = os.path.join(td, 'none.html')
+            excal.render_html(doc, none_path, embed_fonts='none')
+            with open(none_path, encoding='utf-8') as f:
+                none_html = f.read()
+            self.assertNotIn('id="embedded-fonts"', none_html)
+
+            auto_path = os.path.join(td, 'auto.html')
+            excal.render_html(doc, auto_path, embed_fonts='auto')
+            with open(auto_path, encoding='utf-8') as f:
+                auto_html = f.read()
+            self.assertIn('id="embedded-fonts"', auto_html)
+            self.assertIn("font-family:'Excalifont'", auto_html)
+            if excal.find_cjk_font() and excal.find_pyftsubset():
+                self.assertIn("font-family:'Xiaolai'", auto_html)
+
 
 class TestHeadlessChromeSmoke(unittest.TestCase):
     @unittest.skipUnless(excal.find_chrome(), '本机未检测到 Chrome/Chromium，跳过无头浏览器冒烟测试')

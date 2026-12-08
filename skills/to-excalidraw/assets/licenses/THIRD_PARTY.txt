@@ -1,6 +1,11 @@
-This skill bundles the following third-party software:
+This skill bundles the following third-party software and fonts:
 
 Rough.js 4.6.6
 Source: https://github.com/rough-stuff/rough
 License: MIT
 License text: roughjs-LICENSE.txt
+
+Excalifont 1.0.0 (Basic Latin subset, Excalifont-Regular.woff2)
+Source: https://github.com/excalidraw/excalidraw (packages/excalidraw/fonts/Excalifont)
+License: SIL Open Font License 1.1 (OFL-1.1)
+License text: excalifont-LICENSE.txt

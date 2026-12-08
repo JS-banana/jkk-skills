@@ -52,8 +52,8 @@ python3 -B "$SKILL_DIR/scripts/excal.py" preview out.excalidraw [--region X Y SI
 # 导出紧边界消毒矢量 SVG（适合嵌入 Markdown / to-html）
 python3 -B "$SKILL_DIR/scripts/excal.py" export-svg out.excalidraw -o out.svg [--padding 40]
 
-# 渲染完全离线的单文件交互 HTML（Rough.js 手绘渲染，零 React，无外部请求）
-python3 -B "$SKILL_DIR/scripts/excal.py" render out.excalidraw -o out.html [--title "标题"] [--padding 48]
+# 渲染完全离线的单文件交互 HTML（Rough.js 手绘渲染，零 React，默认内联手写字体）
+python3 -B "$SKILL_DIR/scripts/excal.py" render out.excalidraw -o out.html [--title "标题"] [--padding 48] [--embed-fonts auto|always|none]
 
 # 增量修改辅助（edits 默认自动对比上次交付快照，也可用 --baseline 指定文件）
 python3 -B "$SKILL_DIR/scripts/excal.py" edits out.excalidraw [--baseline OLD_FILE]
@@ -84,5 +84,5 @@ python3 -B "$SKILL_DIR/scripts/excal.py" backup out.excalidraw
 
 - 自由文字宽度基于 `east_asian_width` 估算，并非浏览器字体像素级测量：优先使用 `card(..., auto_wrap=True)`、`wrap_text()` 与 `check`，再以 `preview` 实际截图确认视觉不溢出、不拥挤。
 - 容器内文字与连接箭头必须双向绑定，否则在 Excalidraw 拖动即散；用 `label()`、`connect()`、`arrow()` 自动成对写入，细节见 [文件格式要点](references/format.md)。
-- 字体默认 `fontFamily: 5`（Excalifont）；HTML 渲染页会优先匹配本地手写体并平滑回退系统无衬线中文字体，同时对代码与缩进启用 `white-space: pre` 防止折叠空格。
+- 字体默认 `fontFamily: 5`（Excalifont）：HTML 渲染页默认内联开源 `Excalifont-Regular.woff2`（拉丁/数字），若本机装有小赖字体（`brew install --cask font-xiaolai`）与 `pyftsubset`（`uv tool install 'fonttools[woff]'`），会自动按当前画布字符动态子集化内联 `Xiaolai`（仅增约 30–60 KB）；未安装时平滑回退 `Hannotate SC` / `PingFang SC`，切换「规整」模式时同步切回系统无衬线体。代码与缩进启用 `white-space: pre` 防止折叠空格。
 - 涉及节点 `link` 跳转时只写相对路径或 `http(s)/mailto` 链接；脚本与前端渲染器会自动消毒颜色、数值与协议。

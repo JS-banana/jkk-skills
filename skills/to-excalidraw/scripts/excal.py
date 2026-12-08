@@ -19,6 +19,8 @@
     python3 -B excal.py backup FILE                                     # 备份到临时目录
 """
 import argparse
+import base64
+import glob
 import hashlib
 import json
 import math
@@ -1843,13 +1845,128 @@ def _read_asset(name):
         return f.read()
 
 
-def render_html(doc, out_path, title=None, padding=48, preview_mode=False):
-    """将 .excalidraw 渲染为完全离线、零 React 的单文件交互 HTML（内置 Rough.js 手绘引擎）。"""
+def _read_asset_bytes(name):
+    path = os.path.join(_ASSETS_DIR, name)
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def find_pyftsubset():
+    """查找本机 pyftsubset（用于按画布字符动态子集化中文字体）。"""
+    found = shutil.which('pyftsubset')
+    if found:
+        return found
+    local_bin = os.path.expanduser('~/.local/bin/pyftsubset')
+    if os.path.isfile(local_bin) and os.access(local_bin, os.X_OK):
+        return local_bin
+    return None
+
+
+def find_cjk_font():
+    """查找本机小赖字体（Xiaolai）或开源中文手写字体（支持 EXCAL_CJK_FONT 覆盖）。"""
+    env_font = os.environ.get('EXCAL_CJK_FONT')
+    if env_font and os.path.isfile(env_font):
+        return env_font
+    search_patterns = [
+        '~/Library/Fonts/Xiaolai*.ttf',
+        '~/Library/Fonts/Xiaolai*.otf',
+        '/Library/Fonts/Xiaolai*.ttf',
+        '/Library/Fonts/Xiaolai*.otf',
+        '~/.local/share/fonts/Xiaolai*.ttf',
+        '~/.local/share/fonts/**/Xiaolai*.ttf',
+        '~/Library/Fonts/LXGWWenKai*.ttf',
+        '/Library/Fonts/LXGWWenKai*.ttf',
+    ]
+    for pat in search_patterns:
+        matches = sorted(glob.glob(os.path.expanduser(pat), recursive=True))
+        if matches:
+            return matches[0]
+    return None
+
+
+def _collect_non_ascii_chars(doc):
+    chars = set()
+    for e in _live(doc):
+        if e.get('type') == 'text':
+            for ch in str(e.get('text') or ''):
+                if ord(ch) > 0x7F:
+                    chars.add(ch)
+    return ''.join(sorted(chars))
+
+
+def _subset_cjk_woff2(font_path, chars):
+    """用 pyftsubset 只把当前画布用到的非 ASCII 字符裁成轻量 .woff2 字节流。"""
+    pyftsubset = find_pyftsubset()
+    if not pyftsubset or not font_path or not chars:
+        return None
+    with tempfile.TemporaryDirectory(prefix='excal-font-') as td:
+        txt_path = os.path.join(td, 'chars.txt')
+        out_path = os.path.join(td, 'subset.woff2')
+        with open(txt_path, 'w', encoding='utf-8') as f:
+            f.write(' ' + chars)
+        res = subprocess.run(
+            [
+                pyftsubset,
+                font_path,
+                f'--text-file={txt_path}',
+                '--flavor=woff2',
+                f'--output-file={out_path}',
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+            check=False,
+        )
+        if res.returncode == 0 and os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
+            with open(out_path, 'rb') as f:
+                return f.read()
+    return None
+
+
+def _build_embedded_font_css(doc, embed_fonts='auto'):
+    """生成离线内联 @font-face CSS：
+    - Excalifont（24 KB，仓库内置）负责拉丁字母、数字与常用标点；
+    - Xiaolai（按当前画布字符动态子集化，约 20–50 KB）负责中文手写字形；
+    无本地字体或 pyftsubset 时在 auto 模式下无感回退至系统手写体。
+    """
+    if embed_fonts == 'none':
+        return ''
+    rules = []
+    excali_path = os.path.join(_ASSETS_DIR, 'Excalifont-Regular.woff2')
+    if os.path.isfile(excali_path):
+        b64 = base64.b64encode(_read_asset_bytes('Excalifont-Regular.woff2')).decode('ascii')
+        rules.append(
+            "@font-face{font-family:'Excalifont';font-style:normal;font-weight:400;font-display:block;"
+            f"src:url(data:font/woff2;base64,{b64}) format('woff2');}}"
+        )
+
+    cjk_chars = _collect_non_ascii_chars(doc)
+    if cjk_chars:
+        cjk_font = find_cjk_font()
+        subset_bytes = _subset_cjk_woff2(cjk_font, cjk_chars) if cjk_font else None
+        if subset_bytes:
+            cjk_b64 = base64.b64encode(subset_bytes).decode('ascii')
+            rules.append(
+                "@font-face{font-family:'Xiaolai';font-style:normal;font-weight:400;font-display:block;"
+                f"src:url(data:font/woff2;base64,{cjk_b64}) format('woff2');}}"
+            )
+        elif embed_fonts == 'always':
+            raise RuntimeError(
+                'embed_fonts=always 需要本机安装小赖字体（brew install --cask font-xiaolai）与 '
+                'pyftsubset（uv tool install "fonttools[woff]"）'
+            )
+    return '\n'.join(rules)
+
+
+def render_html(doc, out_path, title=None, padding=48, preview_mode=False, embed_fonts='auto'):
+    """将 .excalidraw 渲染为完全离线、零 React 的单文件交互 HTML（内置 Rough.js 手绘引擎与手写字体）。"""
     page_title = title or _infer_title(doc, out_path)
     pad = _safe_num(padding, 48.0)
     rough_js = _read_asset('rough.min.js')
     viewer_css = _read_asset('viewer.css')
     viewer_js = _read_asset('viewer.js')
+    font_css = _build_embedded_font_css(doc, embed_fonts=embed_fonts)
+    font_style_tag = f'\n<style id="embedded-fonts">\n{font_css}\n</style>' if font_css else ''
 
     # 全量转义 <、>、& 与 Unicode 行分隔符，彻底杜绝 <!-- + <script 双重转义截断
     safe_json = (
@@ -1877,7 +1994,7 @@ def render_html(doc, out_path, title=None, padding=48, preview_mode=False):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(page_title)}</title>
+<title>{escape(page_title)}</title>{font_style_tag}
 <style>
 {viewer_css}
 </style>
@@ -1961,6 +2078,12 @@ def _main(argv=None):
     a.add_argument('-o', '--output', required=True, help='输出 .html 路径')
     a.add_argument('--title', help='页面标题（默认取画布最大标题文字）')
     a.add_argument('--padding', type=float, default=48.0, help='画布外边距（px，默认 48）')
+    a.add_argument(
+        '--embed-fonts',
+        choices=('auto', 'always', 'none'),
+        default='auto',
+        help='内联手写字体策略：auto（默认：内联 Excalifont，有 pyftsubset+小赖字体时按图子集化内联）、always、none',
+    )
 
     a = sub.add_parser('edits', help='列出相对上次交付快照（或指定基线）的新增/修改/删除元素')
     a.add_argument('file')
@@ -2004,7 +2127,7 @@ def _main(argv=None):
     elif args.cmd == 'render':
         doc = load(args.file)
         _emit_unsupported_warning(doc)
-        print(render_html(doc, args.output, title=args.title, padding=args.padding))
+        print(render_html(doc, args.output, title=args.title, padding=args.padding, embed_fonts=args.embed_fonts))
     elif args.cmd == 'edits':
         rows = edits(load(args.file), load(args.baseline) if args.baseline else None, path=args.file)
         for state, e in rows:

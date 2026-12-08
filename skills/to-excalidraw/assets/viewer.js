@@ -290,10 +290,11 @@
     if (fontFamily === 3) {
       return 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
     }
-    if (fontFamily === 2) {
+    if (fontFamily === 2 || !state.handDrawn) {
       return '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     }
-    return '"Excalifont", "Virgil", "Xiaolai SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+    // 手绘模式：官方 Excalifont（拉丁）+ Xiaolai（按图子集化或本机安装），逐级回退 macOS 手札体/翩翩体与无衬线
+    return '"Excalifont", "Xiaolai", "Xiaolai SC", "LXGW WenKai", "Hannotate SC", "HanziPen SC", "Segoe Print", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   }
 
   function drawArrowhead(rc, parent, x1, y1, x2, y2, e, kind) {
@@ -909,6 +910,14 @@
     btnExportSvg.addEventListener('click', function () {
       var clone = sceneEl.cloneNode(true);
       clone.setAttribute('xmlns', SVG_NS);
+      var fontStyleEl = document.getElementById('embedded-fonts');
+      if (fontStyleEl && fontStyleEl.textContent) {
+        var defs = svgEl('defs');
+        var st = svgEl('style');
+        st.textContent = fontStyleEl.textContent;
+        defs.appendChild(st);
+        clone.insertBefore(defs, clone.firstChild);
+      }
       var xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
       downloadBlob(xml, 'image/svg+xml;charset=utf-8', filenameStem + '.svg');
     });
