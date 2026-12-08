@@ -42,6 +42,5 @@ Copilot 等均可使用。
 | [article-visuals](skills/article-visuals/) | 模型 | 为完整文章规划图位，采集真实素材，路由 AI 插图，稳定裁剪加工并生成多端预览与视觉资产台账 |
 | [to-html](skills/to-html/) | 模型 | 将 Markdown 研究、技术报告和实施指南编排为友好、可离线分享的 HTML 阅读预览页 |
 | [to-illustration](skills/to-illustration/) | 模型 | 将文章或概念设计成构图统一、角色一致的铅笔编辑插图、手写批注图与简单解释图 |
-| [to-r2-image](skills/to-r2-image/) | 模型 | 压缩图片、发布到 Cloudflare R2，并维护 Markdown 图床 URL 与资产台账 |
 | [write-agent-context](skills/write-agent-context/) | 模型 | 创建、演进维护与审查 AGENTS.md/CLAUDE.md 等 agent 上下文文件，并整合多工具规则 |
 | [write-readme](skills/write-readme/) | 模型 | 围绕读者优化 README：内容取舍、真实展示、阅读排版与事实核验 |

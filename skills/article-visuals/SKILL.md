@@ -87,7 +87,7 @@ After approval:
 
 Do not create a second writing state. Pure asset changes revalidate the visual package and channel projection; factual changes return to the canonical article and content gate.
 
-Uploading, R2 URL conversion, channel publishing, and archive cleanup remain separate actions. Call `$to-r2-image` only when the parent workflow or user explicitly reaches that stage.
+Uploading, remote URL conversion, channel publishing, and archive cleanup remain separate actions. Only run an image-host publishing workflow when the parent workflow or user explicitly reaches that stage.
 
 ## Hard requirements
 
