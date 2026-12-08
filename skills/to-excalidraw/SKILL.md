@@ -1,15 +1,15 @@
 ---
 name: to-excalidraw
-description: Use when the user wants an Excalidraw diagram or one-page canvas (架构图、方案总览、泳道/链路图、源码对照画布、汇报白板) generated or edited as a `.excalidraw` file and rendered into a standalone offline HTML viewer or tight SVG. Covers code-first canvas generation via scripts/excal.py, static binding/overflow checks, preview inspection, zero-React Rough.js HTML rendering, SVG export, and safe incremental edits.
+description: Use when the user wants an Excalidraw diagram or one-page canvas (架构图、方案总览、泳道/链路图、源码对照画布、汇报白板) generated or edited as a `.excalidraw` file and rendered into a standalone offline HTML viewer or tight SVG. Covers code-first canvas generation via scripts/excal.py, flow layout containers, static binding/overlap checks, headless Chrome preview, zero-React Rough.js HTML rendering, sanitized SVG export, and safe incremental edits.
 ---
 
 # To Excalidraw
 
-把内容结构变成既能在 Excalidraw 继续编辑、又能直接离线打开浏览的白板成品。核心分工：**Agent 只负责想清内容结构、分区关系与视觉语义，再写精简生成脚本并调用 CLI；坐标折行、双向绑定、校验、SVG 导出和手绘 HTML 渲染全部交给代码完成**，不要让 Agent 手写原始 `.excalidraw` JSON 或自写 HTML/SVG 渲染器。
+把内容结构变成既能在 Excalidraw 继续编辑、又能直接离线打开浏览的白板成品。核心分工：**Agent 只负责想清内容结构、分区关系与视觉语义，再写精简生成脚本并调用 CLI；流式布局、自动折行、双向绑定、多端口错开、静态校验、SVG 导出和手绘 HTML 渲染全部交给代码完成**，不要让 Agent 手写原始 `.excalidraw` JSON、手算大段坐标公式或自写 HTML/SVG 渲染器。
 
 ## 何时用
 
-- 需要一张高信息密度的白板图：多分区一页式总览、分层架构、泳道链路、源码/多项目对照画布，既希望交付即可浏览（离线单文件 HTML / 紧边界 SVG），又保留 `.excalidraw` 源文件后续微调。
+- 需要一张高信息密度的白板图：多分区一页式总览、分层架构、泳道链路、源码/多项目对照画布，既希望交付即可离线浏览（单文件交互 HTML / 紧边界 SVG），又保留 `.excalidraw` 源文件后续微调。
 - 只是简单几步流程图、接受自动布局：直接写 Mermaid 即可，不必动用本技能。
 
 ## 定位脚本目录
@@ -23,20 +23,19 @@ EXCAL="python3 -B $SKILL_DIR/scripts/excal.py"
 
 ## 标准流程
 
-1. **先定内容和网格，再写脚本**：确定分区阅读顺序、颜色语义、每区回答的问题以及大块网格坐标；约定见 [版面约定](references/layout.md)。
-2. **用代码生成 `.excalidraw`**：复制 `examples/example_canvas.py` 到临时目录（不进目标项目源码）改写内容，优先使用 `Canvas` 的高层原语：
-   - `zone` / `card`（默认按内宽 `wrap_text` 自动折行，`h=None` 可自动算高）
-   - `rect` / `ellipse` / `diamond` / `label`（双向绑定容器文字）
-   - `connect(a, b, label=...)`（自动算 4px 边缘锚点、建双向绑定、放居中线上标签）
-   - `arrow` / `line` / `link=`（给节点或卡片挂文档/源码跳转链接）
-   - 新文件用 `cv.save(out)`；已有文件只能 `cv.append_to(out)` 或 `patch`。
-3. **机械体检 + 版面目检**：
-   - 跑 `$EXCAL check FILE`，确保重复 ID、双向绑定、悬空引用、文字越界全部归零。
-   - 跑 `$EXCAL preview FILE` 生成 PNG（macOS Quick Look；无 `qlmanage` 时输出 SVG），用读图工具检查重叠、留白与对齐；局部放大可用 `--region X Y SIZE`。
+1. **先定内容和分区，再写脚本**：确定分区阅读顺序、颜色语义、每区回答的问题以及大体列宽；约定见 [版面约定](references/layout.md)。
+2. **用流式原语生成 `.excalidraw`**：复制 `examples/example_canvas.py` 到临时目录（不进目标项目源码）改写内容，优先使用 `Canvas` 高层原语：
+   - **流式容器**：`with cv.zone_wrap(...) as z:`（自动包住子元素高度）、`cv.stack(...)`、`cv.row(...)`、`cv.grid(...)`
+   - **元素与卡片**：`card(..., h=None, auto_wrap=True, link=...)`、`rect` / `ellipse` / `diamond` / `label`
+   - **智能连线**：`connect(a, b, label=..., route='auto')`（自动算 4px 边缘锚点、同边多连线自动错开端口、按需正交折弯、双向绑定并放居中线上标签）
+   - 新建画布用 `cv.save(out)`（自动记录交付快照；用户未修改时重跑脚本直接覆盖，用户改过后会拦截）；修改已有画布用 `Canvas.open(out)` + `cv.commit()` 或 `patch`。
+3. **机械体检 + 真实产物目检**：
+   - 跑 `$EXCAL check FILE`：检查重复 ID、双向绑定（含反向回指）、文字越界（含菱形/椭圆内接可用区）、文字间重叠、同级形状部分重叠，并给出连线穿越与不支持元素告警（加 `--strict` 可将告警升级为失败）。
+   - 跑 `$EXCAL preview FILE`：优先调用本机无头 Chrome 直接截取真实 Rough.js HTML（与最终交付一致；无 Chrome 或指定 `--region` 时回退 Quick Look / 静态 SVG），用读图工具检查版面。
 4. **代码渲染成品（零 React、完全离线）**：
-   - 独立交互白板 HTML：`$EXCAL render FILE -o OUT.html [--title "..."]`（内置 Rough.js 4.6.6 手绘引擎，支持拖拽平移、滚轮缩放、适配/100%、手绘/规整切换、网格切换、导出手绘 SVG 与下载 `.excalidraw` 源码，且内置 `<noscript>` 静态矢量兜底）。
-   - 嵌入 Markdown / `to-html` 的紧边界矢量图：`$EXCAL export-svg FILE -o OUT.svg`。
-5. **交付**：给出 `.excalidraw`、`.html`（及按需 `.svg`）路径，说清已验证层级（`check`、预览目检、渲染完成；未在真实浏览器打开时如实说明），以及与 Excalidraw 协同的注意事项。
+   - 独立交互白板 HTML：`$EXCAL render FILE -o OUT.html [--title "..."] [--padding 48]`（内置 Rough.js 4.6.6 手绘引擎，支持滚轮/拖拽平移、捏合/⌘滚轮缩放、触屏双指缩放、手绘/规整切换、网格切换、导出手绘 SVG 与下载 `.excalidraw` 源码，带 `<noscript>` 静态矢量兜底）。
+   - 嵌入 Markdown / `to-html` 的紧边界消毒矢量图：`$EXCAL export-svg FILE -o OUT.svg`。
+5. **交付**：给出 `.excalidraw`、`.html`（及按需 `.svg`）路径，说清已验证层级（`check`、预览截图引擎、渲染完成；未在 `excalidraw.com` 往返打开时如实说明），以及协同注意事项。
 
 ## CLI 速查
 
@@ -44,31 +43,36 @@ EXCAL="python3 -B $SKILL_DIR/scripts/excal.py"
 # 生成 .excalidraw（复制模板到临时目录修改后执行）
 EXCAL_SKILL_ROOT="$SKILL_DIR" python3 -B /tmp/<task>/gen.py out.excalidraw
 
-# 静态校验：重复 id、双向绑定、悬空引用、文字越界（有问题返回退出码 1）
-python3 -B "$SKILL_DIR/scripts/excal.py" check out.excalidraw
+# 静态校验：绑定、越界、重叠、穿越与不支持元素（有错误返回 1；--strict 含告警）
+python3 -B "$SKILL_DIR/scripts/excal.py" check out.excalidraw [--strict]
 
-# 版面预览 PNG（Quick Look 正方形取景，适合 Agent 读图自查）
+# 预览截图（默认优先无头 Chrome 截真实 HTML，支持 --engine auto|chrome|qlmanage|svg）
 python3 -B "$SKILL_DIR/scripts/excal.py" preview out.excalidraw [--region X Y SIZE] [--out DIR]
 
-# 导出紧边界矢量 SVG（适合嵌入 Markdown / to-html）
+# 导出紧边界消毒矢量 SVG（适合嵌入 Markdown / to-html）
 python3 -B "$SKILL_DIR/scripts/excal.py" export-svg out.excalidraw -o out.svg [--padding 40]
 
 # 渲染完全离线的单文件交互 HTML（Rough.js 手绘渲染，零 React，无外部请求）
-python3 -B "$SKILL_DIR/scripts/excal.py" render out.excalidraw -o out.html [--title "标题"]
+python3 -B "$SKILL_DIR/scripts/excal.py" render out.excalidraw -o out.html [--title "标题"] [--padding 48]
 
-# 增量修改辅助
-python3 -B "$SKILL_DIR/scripts/excal.py" backup out.excalidraw
-python3 -B "$SKILL_DIR/scripts/excal.py" edits out.excalidraw --baseline LAST_BACKUP
+# 增量修改辅助（edits 默认自动对比上次交付快照，也可用 --baseline 指定文件）
+python3 -B "$SKILL_DIR/scripts/excal.py" edits out.excalidraw [--baseline OLD_FILE]
 python3 -B "$SKILL_DIR/scripts/excal.py" patch out.excalidraw changes.json
+python3 -B "$SKILL_DIR/scripts/excal.py" backup out.excalidraw
 ```
 
 ## 修改已有画布（防覆盖铁律）
 
-- **先查用户改过什么**：用 `edits --baseline` 对比上次备份。不要只看 `version > 1`——用户在 Excalidraw 打开再保存会批量抬高版本号，未改动元素也会变高。
+- **先确认用户改过什么**：直接跑 `edits FILE`（会自动与上次交付后保存的快照对比；也可用 `--baseline` 指定基线）。不要仅凭 `version > 1` 判断——用户在 Excalidraw 打开再保存会批量抬高版本号。
 - **用户改过就不能整文件重生覆盖**：
-  - 新增分区或卡片：参照现有 bbox 坐标，用 `cv.append_to(path)`（自动先备份再追加）。
-  - 修改文字：准备 `[{"old": "...", "new": "...", "count": 1}]`，用 `patch` 原子替换（任一条命中次数不符则整批中止，先备份再原子写）。
+  - 追加节点或连到已有节点：用 `cv = Canvas.open(path)`，通过 `cv.find(text=...)` 找到已有元素，直接 `cv.connect(existing, new)`，最后 `cv.commit()`（自动先备份、保证新 ID 不冲突、同步写回旧元素的 `boundElements` 并刷新交付快照）。
+  - 修改文字：用 `patch` 按 `originalText` / `text` 原子替换（自动重新居中容器与线上标签，任一条命中次数不符则整批中止）。
 - 改完后重新跑 `check`、`preview` 与 `render` / `export-svg` 同步成品。
+
+## 支持元素子集与降级策略
+
+- **完整支持**：`rectangle`、`ellipse`、`diamond`、`line`（含闭合填充折线）、`arrow`（多端头）、`text`（保留空白与缩进）、`image`（内嵌 `data:image/...;base64`）。
+- **暂不支持完整还原**：`freedraw`、`frame`、`embeddable` 等。遇到这类元素时，CLI 会向 stderr 告警，HTML 与 SVG 渲染器会绘制醒目的虚线占位框 `[暂不支持: <type>]`，不会静默丢弃；原始 `.excalidraw` 数据仍完整保留在 HTML 的「下载源码」中。
 
 ## 与 excalidraw.com 协作提醒
 
@@ -78,7 +82,7 @@ python3 -B "$SKILL_DIR/scripts/excal.py" patch out.excalidraw changes.json
 
 ## 常见坑
 
-- 自由文字在 Excalidraw 不会自动换行：优先使用 `card(..., auto_wrap=True)` 或 `wrap_text(s, max_w, fs)`，再配合 `check` 拦截估算越界。
+- 自由文字宽度基于 `east_asian_width` 估算，并非浏览器字体像素级测量：优先使用 `card(..., auto_wrap=True)`、`wrap_text()` 与 `check`，再以 `preview` 实际截图确认视觉不溢出、不拥挤。
 - 容器内文字与连接箭头必须双向绑定，否则在 Excalidraw 拖动即散；用 `label()`、`connect()`、`arrow()` 自动成对写入，细节见 [文件格式要点](references/format.md)。
-- 字体默认 `fontFamily: 5`（Excalifont）；HTML 渲染页会优先匹配本地手写体并平滑回退系统无衬线中文字体，保证离线可用且不越框。
-- 涉及节点 `link` 跳转时只写相对路径或 `http(s)/mailto` 链接；脚本与前端渲染器会自动过滤不安全协议。
+- 字体默认 `fontFamily: 5`（Excalifont）；HTML 渲染页会优先匹配本地手写体并平滑回退系统无衬线中文字体，同时对代码与缩进启用 `white-space: pre` 防止折叠空格。
+- 涉及节点 `link` 跳转时只写相对路径或 `http(s)/mailto` 链接；脚本与前端渲染器会自动消毒颜色、数值与协议。

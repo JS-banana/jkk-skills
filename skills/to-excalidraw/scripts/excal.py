@@ -1,32 +1,37 @@
 #!/usr/bin/env python3
-"""Excalidraw 画布：代码生成、静态校验、SVG 导出、离线单文件 HTML 渲染与增量修改（仅 Python 标准库）。
+"""Excalidraw 画布：代码生成、流式布局、增量编辑、静态校验、SVG 导出与离线 HTML 渲染（仅 Python 标准库）。
 
 作为库（生成脚本里 sys.path 加入本目录后导入）:
     from excal import (
         Canvas, PALETTE, TEXT, MUTED, DARK,
         measure, wrap_text, load, dump, new_doc, backup,
-        check, patch_texts, edits, render_preview, export_svg, render_html,
+        check, check_report, patch_texts, edits,
+        render_preview, export_svg, render_html,
     )
 
 作为命令行:
-    python3 -B excal.py check FILE                                      # 绑定完整性 + 文字越界
-    python3 -B excal.py preview FILE [--region X Y SIZE] [--out DIR]    # 渲染 PNG 预览（macOS Quick Look）
-    python3 -B excal.py export-svg FILE -o OUT.svg [--padding 40]       # 导出紧边界矢量 SVG（可嵌 Markdown / to-html）
-    python3 -B excal.py render FILE -o OUT.html [--title "..."]         # 渲染离线单文件交互 HTML（Rough.js 手绘，零 React）
-    python3 -B excal.py edits FILE [--baseline OLD_FILE]                # 列出被改过的元素
+    python3 -B excal.py check FILE                                      # 绑定、越界、重叠与穿越校验
+    python3 -B excal.py preview FILE [--region X Y SIZE] [--out DIR]    # 预览截图（优先无头 Chrome 截真实 HTML）
+    python3 -B excal.py export-svg FILE -o OUT.svg [--padding 40]       # 导出紧边界消毒矢量 SVG
+    python3 -B excal.py render FILE -o OUT.html [--title "..."]         # 渲染离线单文件交互 HTML（Rough.js，零 React）
+    python3 -B excal.py edits FILE [--baseline OLD_FILE]                # 对比上次交付快照或指定基线的增改删
     python3 -B excal.py patch FILE CHANGES.json                         # 按原文精确替换文字（先备份再原子写）
     python3 -B excal.py backup FILE                                     # 备份到临时目录
 """
 import argparse
+import hashlib
 import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
+from contextlib import contextmanager
 from html import escape
 from urllib.parse import urlparse
 
@@ -39,27 +44,82 @@ PALETTE = {  # (描边, 浅底)
     'gray': ('#868e96', '#f8f9fa'),
 }
 TEXT, MUTED, DARK = '#1e1e1e', '#495057', '#343a40'
-_FULL_WIDTH = set('“”‘’·⚠✓✗☑└├→←↑↓↔⇒—…')
 _SHAPE_TYPES = ('rectangle', 'ellipse', 'diamond')
+_SUPPORTED_TYPES = ('rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'text', 'image')
 _SAFE_LINK_SCHEMES = ('', 'http', 'https', 'mailto')
+_NO_LINE_START = set('。，、；：！？）】》」』”’.,;:!?)]}%')
+_HEX_COLOR_RE = re.compile(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$')
+_RGB_COLOR_RE = re.compile(
+    r'^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$'
+)
+_NAMED_COLOR_RE = re.compile(r'^[a-zA-Z]{3,20}$')
+_SAFE_IMAGE_DATA_RE = re.compile(
+    r'^data:image/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$'
+)
+
 _SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _ASSETS_DIR = os.path.join(_SKILL_DIR, 'assets')
 
 
+def _safe_num(val, default=0.0):
+    try:
+        num = float(val)
+        return num if math.isfinite(num) else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _safe_color(val, default=TEXT):
+    if not isinstance(val, str):
+        return default
+    s = val.strip()
+    if s in ('transparent', 'none'):
+        return s
+    if _HEX_COLOR_RE.match(s) or _RGB_COLOR_RE.match(s) or _NAMED_COLOR_RE.match(s):
+        return s
+    return default
+
+
+def _safe_href(link):
+    if not link or not isinstance(link, str):
+        return None
+    s = link.strip()
+    if not s or s.startswith('//'):
+        return None
+    parsed = urlparse(s)
+    if parsed.scheme.lower() not in _SAFE_LINK_SCHEMES:
+        return None
+    return s
+
+
+def _safe_image_data_url(url):
+    if not isinstance(url, str):
+        return None
+    s = url.strip()
+    return s if _SAFE_IMAGE_DATA_RE.match(s) else None
+
+
 def char_w(c, fs):
-    """估算单个字符宽度：中文及宽符号按 1.0 字号，空格 0.3，其余按 0.6。"""
-    if ord(c) > 0x2E80 or c in _FULL_WIDTH:
-        return fs
+    """估算单个字符宽度（对齐 learn-project 的 east_asian_width）：宽字符/歧义符号按 1.0，空格 0.35，其余 0.6。"""
     if c == ' ':
-        return fs * 0.3
+        return fs * 0.35
+    if c == '\t':
+        return fs * 1.4
+    eaw = unicodedata.east_asian_width(c)
+    if eaw in ('W', 'F', 'A') or ord(c) > 0x2E80:
+        return fs
     return fs * 0.6
 
 
 def measure(s, fs, line_height=1.25):
     """估算多行文字宽高。"""
-    lines = s.split('\n')
-    width = max((sum(char_w(c, fs) for c in line) for line in lines), default=0)
+    lines = str(s).split('\n')
+    width = max((sum(char_w(c, fs) for c in line) for line in lines), default=0.0)
     return width, len(lines) * fs * line_height
+
+
+def _is_ascii_word_char(ch):
+    return ord(ch) <= 0x007F and not ch.isspace() and ch not in _NO_LINE_START
 
 
 def _wrap_paragraph(para, max_width, fs):
@@ -67,32 +127,42 @@ def _wrap_paragraph(para, max_width, fs):
         return [para]
     if sum(char_w(c, fs) for c in para) <= max_width:
         return [para]
+
+    # 保留首行缩进（代码段、树状列表不丢缩进）
+    leading_len = len(para) - len(para.lstrip(' \t'))
+    indent = para[:leading_len]
+    indent_w = sum(char_w(c, fs) for c in indent)
+    if indent_w >= max_width * 0.7:
+        indent = ''
+        indent_w = 0.0
+    body = para[leading_len:] if indent else para
+
     lines = []
-    cur = ''
-    cur_w = 0.0
+    cur = indent
+    cur_w = indent_w
     i = 0
-    n = len(para)
+    n = len(body)
+
     while i < n:
-        ch = para[i]
-        # 保留完整 ASCII 连续词（尽量在空格处折行，避免把英文标识符截断）
-        if ord(ch) <= 0x2E80 and ch not in _FULL_WIDTH and not ch.isspace():
+        ch = body[i]
+        # 完整 ASCII 词尽量不从中间截断
+        if _is_ascii_word_char(ch):
             j = i
-            while j < n and ord(para[j]) <= 0x2E80 and para[j] not in _FULL_WIDTH and not para[j].isspace():
+            while j < n and _is_ascii_word_char(body[j]):
                 j += 1
-            token = para[i:j]
+            token = body[i:j]
             tok_w = sum(char_w(c, fs) for c in token)
             if cur and cur_w + tok_w <= max_width:
                 cur += token
                 cur_w += tok_w
-            elif not cur and tok_w <= max_width:
-                cur = token
-                cur_w = tok_w
+            elif (not cur or cur == indent) and cur_w + tok_w <= max_width:
+                cur += token
+                cur_w += tok_w
             elif tok_w <= max_width:
                 lines.append(cur.rstrip())
                 cur = token
                 cur_w = tok_w
             else:
-                # 单个超长 token 超过行宽：逐字符切分，保证不溢出
                 for tc in token:
                     tcw = char_w(tc, fs)
                     if cur and cur_w + tcw > max_width:
@@ -107,7 +177,7 @@ def _wrap_paragraph(para, max_width, fs):
 
         cw = char_w(ch, fs)
         if ch.isspace():
-            if not cur:
+            if not cur or cur == indent:
                 i += 1
                 continue
             if cur_w + cw <= max_width:
@@ -121,6 +191,21 @@ def _wrap_paragraph(para, max_width, fs):
             continue
 
         if cur and cur_w + cw > max_width:
+            # 避头标点：标点尽量留在行尾或连带前一个字符一起下移
+            if ch in _NO_LINE_START and len(cur) > 1:
+                if cur_w + cw <= max_width + fs * 0.45:
+                    cur += ch
+                    lines.append(cur.rstrip())
+                    cur = ''
+                    cur_w = 0.0
+                    i += 1
+                    continue
+                prev = cur[-1]
+                lines.append(cur[:-1].rstrip())
+                cur = prev + ch
+                cur_w = char_w(prev, fs) + cw
+                i += 1
+                continue
             lines.append(cur.rstrip())
             cur = ch
             cur_w = cw
@@ -130,16 +215,16 @@ def _wrap_paragraph(para, max_width, fs):
         i += 1
 
     if cur or not lines:
-        lines.append(cur.rstrip())
+        lines.append(cur.rstrip() if cur.strip() else cur)
     return lines
 
 
 def wrap_text(text, max_width, fs):
-    """按估算宽度自动换行，保留显式换行符与空行。"""
+    """按估算宽度自动换行，保留显式换行符、空行与首行缩进，并做基础避头标点。"""
     if not text or max_width <= 0:
         return text
     out = []
-    for para in text.split('\n'):
+    for para in str(text).split('\n'):
         out.extend(_wrap_paragraph(para, max_width, fs))
     return '\n'.join(out)
 
@@ -159,13 +244,55 @@ def _atomic_write_text(path, content):
         raise
 
 
+def _file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(65536), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _snapshot_path(path, snap_dir=None):
+    snap_dir = snap_dir or os.path.join(tempfile.gettempdir(), 'excalidraw-snapshots')
+    key = hashlib.sha256(os.path.realpath(path).encode('utf-8')).hexdigest()[:16]
+    return os.path.join(snap_dir, f'{key}.json')
+
+
+def save_snapshot(path, doc=None, snap_dir=None):
+    """写入文件后记录已交付快照，供 edits 与覆盖保护使用。"""
+    if doc is None:
+        doc = load(path)
+    payload = {
+        'path': os.path.realpath(path),
+        'sha256': _file_sha256(path),
+        'saved_at': int(time.time() * 1000),
+        'doc': doc,
+    }
+    sp = _snapshot_path(path, snap_dir=snap_dir)
+    _atomic_write_text(sp, json.dumps(payload, ensure_ascii=False) + '\n')
+    return sp
+
+
+def load_snapshot(path, snap_dir=None):
+    sp = _snapshot_path(path, snap_dir=snap_dir)
+    if not os.path.exists(sp):
+        return None
+    try:
+        with open(sp, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
 
 
-def dump(doc, path):
+def dump(doc, path, record_snapshot=False):
     _atomic_write_text(path, json.dumps(doc, ensure_ascii=False, indent=2) + '\n')
+    if record_snapshot:
+        save_snapshot(path, doc)
 
 
 def new_doc(elements=None):
@@ -183,41 +310,301 @@ def backup(path, dest_dir=None):
     dest_dir = dest_dir or os.path.join(tempfile.gettempdir(), 'excalidraw-backups')
     os.makedirs(dest_dir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(path))[0]
-    dest = os.path.join(dest_dir, f'{stem}-{time.strftime("%Y%m%d-%H%M%S")}.excalidraw')
+    stamp = f'{time.strftime("%Y%m%d-%H%M%S")}-{time.time_ns() % 1_000_000:06d}'
+    dest = os.path.join(dest_dir, f'{stem}-{stamp}.excalidraw')
     shutil.copy2(path, dest)
     return dest
 
 
-def _safe_href(link):
-    if not link or not isinstance(link, str):
-        return None
-    s = link.strip()
-    if not s or s.startswith('//'):
-        return None
-    parsed = urlparse(s)
-    if parsed.scheme.lower() not in _SAFE_LINK_SCHEMES:
-        return None
-    return s
+def _remap_colliding_ids(new_elements, existing_ids, rng):
+    """重写与已有画布冲突的 ID，并同步更新本批元素内的所有内部引用。"""
+    id_map = {}
+    used = set(existing_ids)
+
+    def gen_id():
+        while True:
+            cand = ''.join(
+                rng.choice('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+                for _ in range(20)
+            )
+            if cand not in used:
+                used.add(cand)
+                return cand
+
+    for e in new_elements:
+        eid = e['id']
+        if eid in used:
+            id_map[eid] = gen_id()
+        else:
+            used.add(eid)
+
+    if not id_map:
+        return
+
+    for e in new_elements:
+        if e['id'] in id_map:
+            e['id'] = id_map[e['id']]
+        if e.get('containerId') in id_map:
+            e['containerId'] = id_map[e['containerId']]
+        if e.get('boundElements'):
+            for b in e['boundElements']:
+                if b.get('id') in id_map:
+                    b['id'] = id_map[b['id']]
+        for bk in ('startBinding', 'endBinding'):
+            b = e.get(bk)
+            if b and b.get('elementId') in id_map:
+                b['elementId'] = id_map[b['elementId']]
+        if e.get('groupIds'):
+            e['groupIds'] = [id_map.get(g, g) for g in e['groupIds']]
+
+
+class _StackLayout:
+    """纵向流式容器：自动累加 y，消除手算卡片/节点纵坐标。"""
+
+    def __init__(self, canvas, x, y, w, gap=16):
+        self.cv = canvas
+        self.x = x
+        self.y = y
+        self.w = w
+        self.gap = gap
+        self.cursor_y = y
+        self.items = []
+
+    def card(self, color, title, desc=None, h=None, **kwargs):
+        el = self.cv.card(self.x, self.cursor_y, self.w, h, color, title, desc=desc, **kwargs)
+        self.cursor_y = el['y'] + el['height'] + self.gap
+        self.items.append(el)
+        return el
+
+    def rect(self, h, **kwargs):
+        el = self.cv.rect(self.x, self.cursor_y, self.w, h, **kwargs)
+        self.cursor_y = el['y'] + el['height'] + self.gap
+        self.items.append(el)
+        return el
+
+    def text(self, s, fs=16, **kwargs):
+        el = self.cv.text(self.x, self.cursor_y, s, fs=fs, **kwargs)
+        self.cursor_y = el['y'] + el['height'] + self.gap
+        self.items.append(el)
+        return el
+
+    def spacer(self, px):
+        self.cursor_y += px
+
+    @property
+    def bottom(self):
+        return self.cursor_y - self.gap if self.items else self.y
+
+    @property
+    def height(self):
+        return max(0.0, self.bottom - self.y)
+
+
+class _RowLayout:
+    """横向等宽流式容器：自动分配每列 x 与宽度。"""
+
+    def __init__(self, canvas, x, y, total_w, cols, gap=24):
+        self.cv = canvas
+        self.x = x
+        self.y = y
+        self.total_w = total_w
+        self.cols = max(1, int(cols))
+        self.gap = gap
+        self.col_w = (total_w - (self.cols - 1) * gap) / self.cols
+        self.index = 0
+        self.items = []
+
+    def slot(self, span=1):
+        sx = self.x + self.index * (self.col_w + self.gap)
+        sw = self.col_w * span + self.gap * (span - 1)
+        self.index += span
+        return sx, self.y, sw
+
+    def card(self, color, title, desc=None, h=None, span=1, **kwargs):
+        sx, sy, sw = self.slot(span=span)
+        el = self.cv.card(sx, sy, sw, h, color, title, desc=desc, **kwargs)
+        self.items.append(el)
+        return el
+
+    def rect(self, h, label=None, label_fs=16, label_color=TEXT, span=1, **kwargs):
+        sx, sy, sw = self.slot(span=span)
+        el = self.cv.rect(sx, sy, sw, h, **kwargs)
+        if label is not None:
+            self.cv.label(el, label, fs=label_fs, color=label_color)
+        self.items.append(el)
+        return el
+
+    def ellipse(self, h, label=None, label_fs=16, label_color=TEXT, span=1, **kwargs):
+        sx, sy, sw = self.slot(span=span)
+        el = self.cv.ellipse(sx, sy, sw, h, **kwargs)
+        if label is not None:
+            self.cv.label(el, label, fs=label_fs, color=label_color)
+        self.items.append(el)
+        return el
+
+    def diamond(self, h, label=None, label_fs=16, label_color=TEXT, span=1, **kwargs):
+        sx, sy, sw = self.slot(span=span)
+        el = self.cv.diamond(sx, sy, sw, h, **kwargs)
+        if label is not None:
+            self.cv.label(el, label, fs=label_fs, color=label_color)
+        self.items.append(el)
+        return el
+
+    @property
+    def bottom(self):
+        return max((e['y'] + e['height'] for e in self.items), default=self.y)
+
+    @property
+    def height(self):
+        return max(0.0, self.bottom - self.y)
+
+
+class _GridLayout:
+    """多行多列网格布局：自动折行并按每行最高元素推进 y。"""
+
+    def __init__(self, canvas, x, y, total_w, cols, gap_x=20, gap_y=16):
+        self.cv = canvas
+        self.x = x
+        self.y = y
+        self.total_w = total_w
+        self.cols = max(1, int(cols))
+        self.gap_x = gap_x
+        self.gap_y = gap_y
+        self.col_w = (total_w - (self.cols - 1) * gap_x) / self.cols
+        self._col = 0
+        self._row_y = y
+        self._row_max_h = 0.0
+        self.items = []
+
+    def _next_pos(self):
+        if self._col >= self.cols:
+            self._col = 0
+            self._row_y += self._row_max_h + self.gap_y
+            self._row_max_h = 0.0
+        sx = self.x + self._col * (self.col_w + self.gap_x)
+        sy = self._row_y
+        self._col += 1
+        return sx, sy, self.col_w
+
+    def card(self, color, title, desc=None, h=None, **kwargs):
+        sx, sy, sw = self._next_pos()
+        el = self.cv.card(sx, sy, sw, h, color, title, desc=desc, **kwargs)
+        self._row_max_h = max(self._row_max_h, el['height'])
+        self.items.append(el)
+        return el
+
+    def rect(self, h, label=None, label_fs=16, label_color=TEXT, **kwargs):
+        sx, sy, sw = self._next_pos()
+        el = self.cv.rect(sx, sy, sw, h, **kwargs)
+        if label is not None:
+            self.cv.label(el, label, fs=label_fs, color=label_color)
+        self._row_max_h = max(self._row_max_h, el['height'])
+        self.items.append(el)
+        return el
+
+    @property
+    def bottom(self):
+        return max((e['y'] + e['height'] for e in self.items), default=self.y)
+
+    @property
+    def height(self):
+        return max(0.0, self.bottom - self.y)
+
+
+class _ZoneBox:
+    """自动包住子元素的分区上下文，离开 with 块时回写高度。"""
+
+    def __init__(self, frame, title_el, inner_x, inner_y, inner_w, pad):
+        self.frame = frame
+        self.title = title_el
+        self.x = inner_x
+        self.y = inner_y
+        self.w = inner_w
+        self.pad = pad
+
+    @property
+    def bottom(self):
+        return self.frame['y'] + self.frame['height']
 
 
 class Canvas:
-    """收集新元素。新文件用 save()；已有文件只能 append_to()（先备份再追加）。"""
+    """收集新元素或增量编辑已有画布。
+
+    - 新建画布：cv = Canvas() ... cv.save(path)
+    - 增量编辑已有画布：cv = Canvas.open(path) ... cv.commit()
+    """
 
     def __init__(self, seed=None, font=5):
         self.rng = random.Random(seed)
         self.font = font
         self.ts = int(time.time() * 1000)
         self.elements = []
+        self._used_ids = set()
+        self._source_path = None
+        self._source_doc = None
+        self._existing_by_id = {}
+        self._dirty_existing_ids = set()
+        self._port_records = {}  # (shape_id, side) -> list of (arrow, role, shape, label_el, label_offset, gap)
+        self._arrow_meta = {}  # arrow_id -> dict(a, b, side_a, side_b, label_el, label_offset, route, gap, curved)
+
+    @classmethod
+    def open(cls, path, seed=None, font=5):
+        """打开已有画布做增量编辑：可查找并连接已有元素，commit() 原子保存并更新交付快照。"""
+        doc = load(path)
+        cv = cls(seed=seed, font=font)
+        cv._source_path = path
+        cv._source_doc = doc
+        for e in doc.get('elements', []):
+            eid = e.get('id')
+            if eid:
+                cv._used_ids.add(eid)
+                cv._existing_by_id[eid] = e
+        return cv
+
+    @property
+    def existing(self):
+        """已有画布中未删除的元素列表（仅 Canvas.open 后非空）。"""
+        if not self._source_doc:
+            return []
+        return [e for e in self._source_doc.get('elements', []) if not e.get('isDeleted')]
+
+    def find(self, text=None, id=None, type=None):
+        """在已有元素（及当前新建元素）中查找目标元素；传 id 返回单个元素或 None，其余返回列表。"""
+        pool = list(self.existing) + [e for e in self.elements if not e.get('isDeleted')]
+        if id is not None:
+            for e in pool:
+                if e.get('id') == id:
+                    return e
+            return None
+        matches = []
+        for e in pool:
+            if type is not None and e.get('type') != type:
+                continue
+            if text is not None:
+                raw = e.get('originalText') or e.get('text') or ''
+                if text not in raw:
+                    continue
+            matches.append(e)
+        return matches
 
     def _id(self):
-        return ''.join(
-            self.rng.choice('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
-            for _ in range(20)
-        )
+        while True:
+            cand = ''.join(
+                self.rng.choice('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+                for _ in range(20)
+            )
+            if cand not in self._used_ids:
+                self._used_ids.add(cand)
+                return cand
 
     def group(self):
         """返回一个新的 groupIds 列表，传给多个元素即可整体拖动。"""
         return [self._id()]
+
+    def _touch_existing(self, shape):
+        eid = shape.get('id')
+        if eid in self._existing_by_id:
+            self._dirty_existing_ids.add(eid)
 
     def _base(
         self,
@@ -269,9 +656,13 @@ class Canvas:
         self.elements.append(e)
         return e
 
-    @staticmethod
-    def _bind(shape, kind, eid):
-        shape['boundElements'] = (shape['boundElements'] or []) + [{'type': kind, 'id': eid}]
+    def _bind(self, shape, kind, eid):
+        existing = list(shape.get('boundElements') or [])
+        entry = {'type': kind, 'id': eid}
+        if entry not in existing:
+            existing.append(entry)
+        shape['boundElements'] = existing
+        self._touch_existing(shape)
 
     def text(self, x, y, s, fs=16, color=TEXT, group=None, container=None, align='left', link=None):
         w, h = measure(s, fs)
@@ -425,12 +816,14 @@ class Canvas:
         end_head='arrow',
         stroke_style=None,
         points=None,
+        curved=False,
     ):
-        """直线或折线箭头；传 start/end 元素则双向绑定，拖动节点时箭头跟随。端点建议离边框 4px。"""
+        """直线或折线箭头；传 start/end 元素则双向绑定。多点折线默认锐角（roundness=None），curved=True 时画平滑曲线。"""
         abs_pts = list(points) if points else [(x1, y1), (x2, y2)]
         x0, y0 = abs_pts[0]
         xs = [p[0] for p in abs_pts]
         ys = [p[1] for p in abs_pts]
+        use_roundness = {'type': 2} if (curved or len(abs_pts) == 2) else None
         e = self._base(
             'arrow',
             x0,
@@ -440,7 +833,7 @@ class Canvas:
             stroke=color,
             sw=sw,
             dashed=dashed,
-            roundness={'type': 2},
+            roundness=use_roundness,
             stroke_style=stroke_style,
         )
         e.update(
@@ -459,17 +852,96 @@ class Canvas:
         return e
 
     @staticmethod
-    def _edge_anchor(shape, side, gap):
+    def _edge_anchor(shape, side, gap, frac=0.5):
         x, y, w, h = shape['x'], shape['y'], shape['width'], shape['height']
+        f = max(0.15, min(0.85, float(frac)))
         if side == 'right':
-            return x + w + gap, y + h / 2
+            return x + w + gap, y + h * f
         if side == 'left':
-            return x - gap, y + h / 2
+            return x - gap, y + h * f
         if side == 'bottom':
-            return x + w / 2, y + h + gap
+            return x + w * f, y + h + gap
         if side == 'top':
-            return x + w / 2, y - gap
+            return x + w * f, y - gap
         raise ValueError(f'未知连接边: {side!r}（仅支持 auto/top/bottom/left/right）')
+
+    @staticmethod
+    def _route_points(x1, y1, x2, y2, side_a, side_b, route):
+        if route == 'straight':
+            return [(x1, y1), (x2, y2)]
+        horiz_a = side_a in ('left', 'right')
+        horiz_b = side_b in ('left', 'right')
+        if route == 'auto' and (abs(x1 - x2) < 12 or abs(y1 - y2) < 12) and horiz_a == horiz_b:
+            return [(x1, y1), (x2, y2)]
+        if horiz_a and horiz_b:
+            if abs(y1 - y2) < 2:
+                return [(x1, y1), (x2, y2)]
+            mx = (x1 + x2) / 2
+            return [(x1, y1), (mx, y1), (mx, y2), (x2, y2)]
+        if (not horiz_a) and (not horiz_b):
+            if abs(x1 - x2) < 2:
+                return [(x1, y1), (x2, y2)]
+            my = (y1 + y2) / 2
+            return [(x1, y1), (x1, my), (x2, my), (x2, y2)]
+        if horiz_a and not horiz_b:
+            return [(x1, y1), (x2, y1), (x2, y2)]
+        return [(x1, y1), (x1, y2), (x2, y2)]
+
+    @staticmethod
+    def _polyline_label_center(abs_pts):
+        best_len = -1.0
+        best_mid = ((abs_pts[0][0] + abs_pts[-1][0]) / 2, (abs_pts[0][1] + abs_pts[-1][1]) / 2)
+        for p1, p2 in zip(abs_pts, abs_pts[1:]):
+            seg_len = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+            if seg_len > best_len:
+                best_len = seg_len
+                best_mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
+        return best_mid
+
+    def _update_arrow_geometry(self, arr):
+        meta = self._arrow_meta.get(arr['id'])
+        if not meta:
+            return
+        a, b = meta['a'], meta['b']
+        side_a, side_b = meta['side_a'], meta['side_b']
+        fa, fb = meta['frac_a'], meta['frac_b']
+        gap = meta['gap']
+        ax0, ay0 = self._edge_anchor(a, side_a, 0, fa)
+        bx0, by0 = self._edge_anchor(b, side_b, 0, fb)
+        raw_dist = math.hypot(bx0 - ax0, by0 - ay0)
+        eff_gap = min(gap, raw_dist / 4) if raw_dist > 0 else 0
+        x1, y1 = self._edge_anchor(a, side_a, eff_gap, fa)
+        x2, y2 = self._edge_anchor(b, side_b, eff_gap, fb)
+        abs_pts = self._route_points(x1, y1, x2, y2, side_a, side_b, meta['route'])
+        x0, y0 = abs_pts[0]
+        xs = [p[0] for p in abs_pts]
+        ys = [p[1] for p in abs_pts]
+        arr['x'] = x0
+        arr['y'] = y0
+        arr['width'] = max(xs) - min(xs)
+        arr['height'] = max(ys) - min(ys)
+        arr['points'] = [[px - x0, py - y0] for px, py in abs_pts]
+        arr['roundness'] = {'type': 2} if (meta['curved'] or len(abs_pts) == 2) else None
+        lbl = meta.get('label_el')
+        if lbl:
+            mx, my = self._polyline_label_center(abs_pts)
+            ox, oy = meta['label_offset']
+            lbl['x'] = mx - lbl['width'] / 2 + ox
+            lbl['y'] = my - lbl['height'] / 2 + oy
+
+    def _redistribute_ports(self, shape_id, side):
+        recs = self._port_records.get((shape_id, side), [])
+        n = len(recs)
+        if n <= 1:
+            return
+        for idx, (arr, role) in enumerate(recs):
+            frac = (idx + 1) / (n + 1)
+            meta = self._arrow_meta[arr['id']]
+            if role == 'start':
+                meta['frac_a'] = frac
+            else:
+                meta['frac_b'] = frac
+            self._update_arrow_geometry(arr)
 
     def connect(
         self,
@@ -488,8 +960,10 @@ class Canvas:
         start_head=None,
         end_head='arrow',
         stroke_style=None,
+        route='auto',
+        curved=False,
     ):
-        """自动计算两个图形边缘锚点（留 4px 间距）、创建双向绑定箭头，并可选附带居中线上标签。"""
+        """自动计算边缘锚点、多连线自动错开端口、按需正交折弯（route='auto'/'ortho'/'straight'），并建立双向绑定。"""
         acx, acy = a['x'] + a['width'] / 2, a['y'] + a['height'] / 2
         bcx, bcy = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         dx, dy = bcx - acx, bcy - acy
@@ -504,13 +978,13 @@ class Canvas:
             if side_b == 'auto':
                 side_b = ('left' if dx >= 0 else 'right') if abs(dx) >= abs(dy) else ('top' if dy >= 0 else 'bottom')
 
-        # 计算可用间距，避免紧邻图形因 gap 导致箭头反向
-        ax0, ay0 = self._edge_anchor(a, side_a, 0)
-        bx0, by0 = self._edge_anchor(b, side_b, 0)
+        ax0, ay0 = self._edge_anchor(a, side_a, 0, 0.5)
+        bx0, by0 = self._edge_anchor(b, side_b, 0, 0.5)
         raw_dist = math.hypot(bx0 - ax0, by0 - ay0)
         eff_gap = min(gap, raw_dist / 4) if raw_dist > 0 else 0
-        x1, y1 = self._edge_anchor(a, side_a, eff_gap)
-        x2, y2 = self._edge_anchor(b, side_b, eff_gap)
+        x1, y1 = self._edge_anchor(a, side_a, eff_gap, 0.5)
+        x2, y2 = self._edge_anchor(b, side_b, eff_gap, 0.5)
+        abs_pts = self._route_points(x1, y1, x2, y2, side_a, side_b, route)
 
         arr = self.arrow(
             x1,
@@ -525,25 +999,45 @@ class Canvas:
             start_head=start_head,
             end_head=end_head,
             stroke_style=stroke_style,
+            points=abs_pts,
+            curved=curved,
         )
+        lbl_el = None
         if label:
             tw, th = measure(label, label_fs)
-            mx = (x1 + x2) / 2 + label_offset[0]
-            my = (y1 + y2) / 2 + label_offset[1]
-            t = self.text(
-                mx - tw / 2,
-                my - th / 2,
+            mx, my = self._polyline_label_center(abs_pts)
+            lbl_el = self.text(
+                mx - tw / 2 + label_offset[0],
+                my - th / 2 + label_offset[1],
                 label,
                 label_fs,
                 color=label_color or color,
                 container=arr['id'],
                 align='center',
             )
-            self._bind(arr, 'text', t['id'])
+            self._bind(arr, 'text', lbl_el['id'])
+
+        self._arrow_meta[arr['id']] = {
+            'a': a,
+            'b': b,
+            'side_a': side_a,
+            'side_b': side_b,
+            'frac_a': 0.5,
+            'frac_b': 0.5,
+            'gap': gap,
+            'route': route,
+            'curved': curved,
+            'label_el': lbl_el,
+            'label_offset': label_offset,
+        }
+        self._port_records.setdefault((a['id'], side_a), []).append((arr, 'start'))
+        self._port_records.setdefault((b['id'], side_b), []).append((arr, 'end'))
+        self._redistribute_ports(a['id'], side_a)
+        self._redistribute_ports(b['id'], side_b)
         return arr
 
-    def line(self, points, color=PALETTE['gray'][0], dashed=True, sw=2, stroke_style=None):
-        """折线（如阶段分隔线）。points 为绝对坐标列表。"""
+    def line(self, points, color=PALETTE['gray'][0], dashed=True, sw=2, stroke_style=None, curved=False, polygon=False):
+        """折线（如阶段分隔线）。多点默认锐角折线（roundness=None），curved=True 时画平滑曲线。"""
         x0, y0 = points[0]
         xs, ys = [p[0] for p in points], [p[1] for p in points]
         e = self._base(
@@ -555,7 +1049,7 @@ class Canvas:
             stroke=color,
             sw=sw,
             dashed=dashed,
-            roundness={'type': 2},
+            roundness={'type': 2} if curved else None,
             stroke_style=stroke_style,
         )
         e.update(
@@ -565,16 +1059,44 @@ class Canvas:
             endBinding=None,
             startArrowhead=None,
             endArrowhead=None,
-            polygon=False,
+            polygon=polygon,
         )
         return e
 
     def zone(self, x, y, w, h, title, title_fs=24, color='gray'):
-        """分区：虚线圆角框 + 左上角标题。"""
+        """分区：虚线圆角框 + 左上角标题（框与标题同组，方便整体移动标题框）。"""
         stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
-        r = self.rect(x, y, w, h, stroke=stroke, dashed=True)
-        self.text(x + 20, y + 16, title, title_fs)
+        g = self.group()
+        r = self.rect(x, y, w, h, stroke=stroke, dashed=True, group=g)
+        self.text(x + 20, y + 16, title, title_fs, group=g)
         return r
+
+    @contextmanager
+    def zone_wrap(self, x, y, w, title, pad=20, header_h=58, title_fs=24, color='gray', min_h=120):
+        """自动包住子元素的分区上下文：with 块结束后按子元素底边自动回写分区高度。"""
+        stroke = PALETTE[color][0] if isinstance(color, str) and color in PALETTE else color
+        g = self.group()
+        r = self.rect(x, y, w, min_h, stroke=stroke, dashed=True, group=g)
+        t = self.text(x + pad, y + 16, title, title_fs, group=g)
+        start_idx = len(self.elements)
+        box = _ZoneBox(r, t, x + pad, y + header_h, w - pad * 2, pad)
+        yield box
+        children = self.elements[start_idx:]
+        if children:
+            max_bottom = max(_element_bounds(e)[3] for e in children)
+            r['height'] = max(min_h, math.ceil(max_bottom - y + pad))
+
+    def stack(self, x, y, w, gap=16):
+        """创建纵向流式容器。"""
+        return _StackLayout(self, x, y, w, gap=gap)
+
+    def row(self, x, y, total_w, cols, gap=24):
+        """创建横向等宽流式容器。"""
+        return _RowLayout(self, x, y, total_w, cols, gap=gap)
+
+    def grid(self, x, y, total_w, cols, gap_x=20, gap_y=16):
+        """创建多行多列网格容器。"""
+        return _GridLayout(self, x, y, total_w, cols, gap_x=gap_x, gap_y=gap_y)
 
     def card(
         self,
@@ -609,7 +1131,7 @@ class Canvas:
 
         g = self.group()
         r = self.rect(x, y, w, card_h, stroke=stroke, bg=bg, dashed=dashed, group=g, link=link)
-        self.text(x + 16, y + 12, title, title_fs, stroke, group=g)
+        self.text(x + 16, y + 12, title, title_fs, stroke, group=g, link=link)
         cur_y = yy
         if desc_text:
             self.text(x + 16, cur_y, desc_text, desc_fs, MUTED, group=g)
@@ -621,30 +1143,97 @@ class Canvas:
         return r
 
     def save(self, path, overwrite=False):
+        """保存新画布并记录交付快照。若目标已存在且自上次交付后未被用户改过，允许直接重跑覆盖。"""
         if os.path.exists(path) and not overwrite:
-            raise FileExistsError(f'{path} 已存在：已有画布请用 append_to() 或 patch，不要重新生成覆盖')
-        dump(new_doc(self.elements), path)
+            snap = load_snapshot(path)
+            if not snap or snap.get('sha256') != _file_sha256(path):
+                raise FileExistsError(
+                    f'{path} 已存在且与上次交付快照不同（或无快照）：已有画布请用 Canvas.open() / patch，不要覆盖用户改动'
+                )
+        doc = new_doc(self.elements)
+        dump(doc, path, record_snapshot=True)
+        return path
+
+    def commit(self):
+        """提交 Canvas.open(path) 的增量改动：先备份、递增被改已有元素版本、原子写盘并更新交付快照。"""
+        if not self._source_path or self._source_doc is None:
+            raise RuntimeError('commit() 仅用于 Canvas.open(path) 打开的画布；新画布请使用 save(path)')
+        bak = backup(self._source_path)
+        ts = int(time.time() * 1000)
+        for eid in self._dirty_existing_ids:
+            e = self._existing_by_id[eid]
+            e['version'] = e.get('version', 1) + 1
+            e['versionNonce'] = self.rng.randint(1, 2**31 - 1)
+            e['updated'] = ts
+        self._source_doc['elements'].extend(self.elements)
+        dump(self._source_doc, self._source_path, record_snapshot=True)
+        self.elements = []
+        self._dirty_existing_ids.clear()
+        return bak
 
     def append_to(self, path):
-        """先备份，再把新元素追加到已有画布末尾（不动原有元素）。返回备份路径。"""
+        """兼容入口：先备份，自动解决 ID 冲突并补齐跨新旧元素的绑定，原子追加并更新交付快照。"""
         bak = backup(path)
         doc = load(path)
+        existing_by_id = {e['id']: e for e in doc.get('elements', []) if 'id' in e}
+        _remap_colliding_ids(self.elements, existing_by_id.keys(), self.rng)
+
+        # 若新箭头通过 startBinding/endBinding 指向了已有元素，同步把反向绑定写回已有元素
+        ts = int(time.time() * 1000)
+        for e in self.elements:
+            if e.get('type') == 'arrow':
+                for bk in ('startBinding', 'endBinding'):
+                    b = e.get(bk)
+                    if b and b.get('elementId') in existing_by_id:
+                        target = existing_by_id[b['elementId']]
+                        be = list(target.get('boundElements') or [])
+                        entry = {'type': 'arrow', 'id': e['id']}
+                        if entry not in be:
+                            be.append(entry)
+                            target['boundElements'] = be
+                            target['version'] = target.get('version', 1) + 1
+                            target['versionNonce'] = self.rng.randint(1, 2**31 - 1)
+                            target['updated'] = ts
+
         doc['elements'].extend(self.elements)
-        dump(doc, path)
+        dump(doc, path, record_snapshot=True)
         return bak
 
 
 def _live(doc):
-    return [e for e in doc['elements'] if not e.get('isDeleted')]
+    return [e for e in doc.get('elements', []) if not e.get('isDeleted')]
+
+
+def unsupported_elements(doc):
+    """统计画布中渲染器暂不支持完整还原的元素类型及数量。"""
+    counts = {}
+    for e in _live(doc):
+        t = e.get('type') or 'unknown'
+        if t not in _SUPPORTED_TYPES:
+            counts[t] = counts.get(t, 0) + 1
+    return counts
 
 
 def _element_bounds(e):
     if e['type'] in ('arrow', 'line') and e.get('points'):
-        xs = [e['x'] + p[0] for p in e['points']]
-        ys = [e['y'] + p[1] for p in e['points']]
-        pad = max(e.get('strokeWidth', 2), 6)
-        return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
-    return e['x'], e['y'], e['x'] + e.get('width', 0), e['y'] + e.get('height', 0)
+        xs = [_safe_num(e.get('x')) + _safe_num(p[0]) for p in e['points']]
+        ys = [_safe_num(e.get('y')) + _safe_num(p[1]) for p in e['points']]
+        pad = max(_safe_num(e.get('strokeWidth'), 2), 6.0)
+        x0, y0, x1, y1 = min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+    else:
+        x0 = _safe_num(e.get('x'))
+        y0 = _safe_num(e.get('y'))
+        x1 = x0 + _safe_num(e.get('width'))
+        y1 = y0 + _safe_num(e.get('height'))
+    ang = _safe_num(e.get('angle'), 0.0)
+    if abs(ang) > 1e-4:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        rxs = [cx + (px - cx) * ca - (py - cy) * sa for px, py in corners]
+        rys = [cy + (px - cx) * sa + (py - cy) * ca for px, py in corners]
+        return min(rxs), min(rys), max(rxs), max(rys)
+    return x0, y0, x1, y1
 
 
 def _doc_bounds(live):
@@ -659,26 +1248,82 @@ def _doc_bounds(live):
     )
 
 
-def check(doc):
-    """返回问题列表：重复 id、单向绑定、悬空引用、文字超出所在框。"""
-    problems, els = [], doc['elements']
+def _boxes_overlap(a, b, margin=0.0):
+    return not (
+        a[2] <= b[0] + margin
+        or b[2] <= a[0] + margin
+        or a[3] <= b[1] + margin
+        or b[3] <= a[1] + margin
+    )
+
+
+def _box_contains(outer, inner, tol=2.0):
+    return (
+        outer[0] - tol <= inner[0]
+        and outer[1] - tol <= inner[1]
+        and outer[2] + tol >= inner[2]
+        and outer[3] + tol >= inner[3]
+    )
+
+
+def _seg_intersects_rect(p1, p2, rect, shrink=3.0):
+    """Liang-Barsky 线段-矩形相交检测（用于发现连线穿过无关节点）。"""
+    rx0, ry0, rx1, ry1 = rect[0] + shrink, rect[1] + shrink, rect[2] - shrink, rect[3] - shrink
+    if rx0 >= rx1 or ry0 >= ry1:
+        return False
+    x1, y1 = p1
+    x2, y2 = p2
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x1 - rx0), (dx, rx1 - x1), (-dy, y1 - ry0), (dy, ry1 - y1)):
+        if abs(p) < 1e-9:
+            if q < 0:
+                return False
+        else:
+            r = q / p
+            if p < 0:
+                if r > t1:
+                    return False
+                if r > t0:
+                    t0 = r
+            else:
+                if r < t0:
+                    return False
+                if r < t1:
+                    t1 = r
+    return t0 < t1
+
+
+def check_report(doc):
+    """返回 {'errors': [...], 'warnings': [...]}。
+    errors：重复 id、双向绑定、悬空引用、文字越界（含菱形/椭圆内接框）、文字间重叠、同级形状部分重叠；
+    warnings：连线穿过无关节点、存在渲染器不支持的元素类型。
+    """
+    errors, warnings = [], []
+    els = doc.get('elements', [])
     by_id = {}
     for e in els:
         if e['id'] in by_id:
-            problems.append(f'重复 id {e["id"]}')
+            errors.append(f'重复 id {e["id"]}')
         by_id[e['id']] = e
+
     live = _live(doc)
     for e in live:
         for b in e.get('boundElements') or []:
             o = by_id.get(b['id'])
             if not o or o.get('isDeleted'):
-                problems.append(f'{e["type"]} {e["id"]} 引用了不存在的 {b["type"]} {b["id"]}')
+                errors.append(f'{e["type"]} {e["id"]} 引用了不存在的 {b["type"]} {b["id"]}')
             elif b['type'] == 'text' and o.get('containerId') != e['id']:
-                problems.append(f'文字 {o["id"]} 未回指容器 {e["id"]}')
+                errors.append(f'文字 {o["id"]} 未回指容器 {e["id"]}')
+            elif b['type'] == 'arrow':
+                sb = (o.get('startBinding') or {}).get('elementId')
+                eb = (o.get('endBinding') or {}).get('elementId')
+                if sb != e['id'] and eb != e['id']:
+                    errors.append(f'形状 {e["id"]} 声明绑定箭头 {o["id"]}，但箭头未回指该形状')
         if e['type'] == 'text' and e.get('containerId'):
             c = by_id.get(e['containerId'])
             if not c or c.get('isDeleted') or {'type': 'text', 'id': e['id']} not in (c.get('boundElements') or []):
-                problems.append(f'文字 {e["id"]}「{e["text"][:12]}」与容器单向绑定')
+                errors.append(f'文字 {e["id"]}「{e["text"][:12]}」与容器单向绑定')
         if e['type'] == 'arrow':
             for k in ('startBinding', 'endBinding'):
                 b = e.get(k)
@@ -687,41 +1332,135 @@ def check(doc):
                     or by_id[b['elementId']].get('isDeleted')
                     or {'type': 'arrow', 'id': e['id']} not in (by_id[b['elementId']].get('boundElements') or [])
                 ):
-                    problems.append(f'箭头 {e["id"]} 的 {k} 单向绑定')
-    rects = [e for e in live if e['type'] in _SHAPE_TYPES]
-    for t in (e for e in live if e['type'] == 'text'):
+                    errors.append(f'箭头 {e["id"]} 的 {k} 单向绑定')
+
+    shapes = [e for e in live if e['type'] in _SHAPE_TYPES]
+    texts = [e for e in live if e['type'] == 'text']
+
+    # 1. 文字越界校验（菱形/椭圆按可用内接框，同组卡片文字归属优先匹配同组形状）
+    for t in texts:
         cid = t.get('containerId')
         if cid:
             container = by_id.get(cid)
-            # 绑定在箭头/折线上的线上标签不做矩形框越界校验
             if container and container.get('type') not in _SHAPE_TYPES:
                 continue
             box = container
         else:
-            inside = [
+            t_groups = set(t.get('groupIds') or [])
+            same_group = [
                 r
-                for r in rects
-                if r['x'] <= t['x'] + 1 <= r['x'] + r['width']
+                for r in shapes
+                if t_groups
+                and (t_groups & set(r.get('groupIds') or []))
+                and r['x'] <= t['x'] + 1 <= r['x'] + r['width']
                 and r['y'] <= t['y'] + 1 <= r['y'] + r['height']
             ]
-            box = min(inside, key=lambda r: r['width'] * r['height']) if inside else None
-        if box and (
-            t['x'] + t['width'] > box['x'] + box['width'] - 2
-            or t['y'] + t['height'] > box['y'] + box['height'] - 2
-        ):
-            problems.append(f'文字超出所在框：「{t["text"][:16]}」 at ({round(t["x"])}, {round(t["y"])})')
-    return problems
+            if same_group:
+                box = min(same_group, key=lambda r: r['width'] * r['height'])
+            else:
+                inside = [
+                    r
+                    for r in shapes
+                    if r['x'] <= t['x'] + 1 <= r['x'] + r['width']
+                    and r['y'] <= t['y'] + 1 <= r['y'] + r['height']
+                ]
+                box = min(inside, key=lambda r: r['width'] * r['height']) if inside else None
+
+        if not box:
+            continue
+        btype = box['type']
+        if btype == 'diamond':
+            max_w = box['width'] * 0.65
+            max_h = box['height'] * 0.65
+            if t['width'] > max_w or t['height'] > max_h:
+                errors.append(
+                    f'菱形内文字超出可用区：「{t["text"][:16]}」宽 {round(t["width"])}px > {round(max_w)}px'
+                )
+        elif btype == 'ellipse':
+            max_w = box['width'] / math.sqrt(2) + 4
+            max_h = box['height'] / math.sqrt(2) + 4
+            if t['width'] > max_w or t['height'] > max_h:
+                errors.append(
+                    f'椭圆内文字超出可用区：「{t["text"][:16]}」宽 {round(t["width"])}px > {round(max_w)}px'
+                )
+        else:
+            if (
+                t['x'] + t['width'] > box['x'] + box['width'] - 2
+                or t['y'] + t['height'] > box['y'] + box['height'] - 2
+            ):
+                errors.append(f'文字超出所在框：「{t["text"][:16]}」 at ({round(t["x"])}, {round(t["y"])})')
+
+    # 2. 文字之间重叠检测（能抓到 card 标题撞右上角 tag 等排版冲突）
+    t_boxes = [(t, _element_bounds(t)) for t in texts]
+    for i in range(len(t_boxes)):
+        ti, bi = t_boxes[i]
+        for j in range(i + 1, len(t_boxes)):
+            tj, bj = t_boxes[j]
+            if _boxes_overlap(bi, bj, margin=1.0):
+                errors.append(
+                    f'文字重叠：「{ti["text"][:12]}」({round(bi[0])},{round(bi[1])}) 与 '
+                    f'「{tj["text"][:12]}」({round(bj[0])},{round(bj[1])})'
+                )
+
+    # 3. 形状部分重叠检测（允许容器完整嵌套，拦截两张卡片或同级节点互相压住）
+    s_boxes = [(s, _element_bounds(s)) for s in shapes]
+    for i in range(len(s_boxes)):
+        si, bi = s_boxes[i]
+        for j in range(i + 1, len(s_boxes)):
+            sj, bj = s_boxes[j]
+            if _boxes_overlap(bi, bj, margin=2.0) and not _box_contains(bi, bj) and not _box_contains(bj, bi):
+                errors.append(
+                    f'形状部分重叠：{si["type"]} {si["id"][:8]}({round(bi[0])},{round(bi[1])}) 与 '
+                    f'{sj["type"]} {sj["id"][:8]}({round(bj[0])},{round(bj[1])})'
+                )
+
+    # 4. 箭头穿越无关节点检测（告警级，给出明确 id）
+    for e in live:
+        if e['type'] != 'arrow' or not e.get('points') or len(e['points']) < 2:
+            continue
+        abs_pts = [(_safe_num(e['x']) + _safe_num(p[0]), _safe_num(e['y']) + _safe_num(p[1])) for p in e['points']]
+        end_ids = {
+            (e.get('startBinding') or {}).get('elementId'),
+            (e.get('endBinding') or {}).get('elementId'),
+        }
+        p_start, p_end = abs_pts[0], abs_pts[-1]
+        for s, sb in s_boxes:
+            if s['id'] in end_ids:
+                continue
+            # 跳过包住起点或终点的外层容器（如 zone / core）
+            start_in = sb[0] - 4 <= p_start[0] <= sb[2] + 4 and sb[1] - 4 <= p_start[1] <= sb[3] + 4
+            end_in = sb[0] - 4 <= p_end[0] <= sb[2] + 4 and sb[1] - 4 <= p_end[1] <= sb[3] + 4
+            if start_in or end_in:
+                continue
+            if any(_seg_intersects_rect(u, v, sb) for u, v in zip(abs_pts, abs_pts[1:])):
+                warnings.append(f'箭头 {e["id"][:8]} 穿过无关形状 {s["type"]} {s["id"][:8]}')
+
+    # 5. 不支持元素告警
+    unsup = unsupported_elements(doc)
+    if unsup:
+        detail = ', '.join(f'{k}×{v}' for k, v in sorted(unsup.items()))
+        warnings.append(f'包含渲染器暂不支持完整还原的元素：{detail}（HTML/SVG 将显示占位框）')
+
+    return {'errors': errors, 'warnings': warnings}
+
+
+def check(doc):
+    """兼容旧接口：返回错误列表（重复 id、双向绑定、悬空引用、文字越界与重叠、形状部分重叠）。"""
+    return check_report(doc)['errors']
 
 
 def patch_texts(doc, changes):
-    """changes: [{'old': 原文, 'new': 新文, 'count': 预期命中次数(默认 1)}]。全部校验通过才修改。"""
+    """changes: [{'old': 原文, 'new': 新文, 'count': 预期命中次数(默认 1)}]。全部校验通过才修改。
+    同时兼容 Excalidraw 软换行后的 originalText，并自动重新居中容器与线上标签。
+    """
     live = [e for e in _live(doc) if e['type'] == 'text']
     plan = []
     for c in changes:
-        hits = [e for e in live if e['text'] == c['old']]
+        target = c['old']
+        hits = [e for e in live if e.get('originalText', e.get('text')) == target or e.get('text') == target]
         if len(hits) != c.get('count', 1):
             raise ValueError(
-                f'「{c["old"][:20]}」预期 {c.get("count", 1)} 处，实际 {len(hits)} 处，未做任何修改'
+                f'「{target[:20]}」预期 {c.get("count", 1)} 处，实际 {len(hits)} 处，未做任何修改'
             )
         plan += [(e, c['new']) for e in hits]
     by_id = {e['id']: e for e in doc['elements']}
@@ -733,24 +1472,34 @@ def patch_texts(doc, changes):
             originalText=new,
             width=w,
             height=h,
-            version=e['version'] + 1,
+            version=e.get('version', 1) + 1,
             versionNonce=rng.randint(1, 2**31 - 1),
             updated=ts,
         )
         cid = e.get('containerId')
-        if cid in by_id and by_id[cid].get('type') in _SHAPE_TYPES:
+        if cid in by_id:
             c = by_id[cid]
-            e['x'] = c['x'] + (c['width'] - w) / 2
-            e['y'] = c['y'] + (c['height'] - h) / 2
+            if c.get('type') in _SHAPE_TYPES:
+                e['x'] = c['x'] + (c['width'] - w) / 2
+                e['y'] = c['y'] + (c['height'] - h) / 2
+            elif c.get('type') in ('arrow', 'line') and c.get('points'):
+                abs_pts = [(_safe_num(c['x']) + _safe_num(p[0]), _safe_num(c['y']) + _safe_num(p[1])) for p in c['points']]
+                mx, my = Canvas._polyline_label_center(abs_pts)
+                e['x'] = mx - w / 2
+                e['y'] = my - h / 2
     return len(plan)
 
 
-def edits(doc, baseline=None):
-    """有基线：返回 (状态, 元素) 的增改删列表；无基线：返回 version > 1 的元素。"""
+def edits(doc, baseline=None, path=None):
+    """有基线（或该路径有已交付快照）：返回 (状态, 元素) 的增改删列表；否则回退返回 version > 1 的元素。"""
+    if baseline is None and path is not None:
+        snap = load_snapshot(path)
+        if snap and isinstance(snap.get('doc'), dict):
+            baseline = snap['doc']
     if baseline is None:
         return [('edited', e) for e in _live(doc) if e.get('version', 1) > 1]
-    old = {e['id']: e for e in baseline['elements']}
-    cur = {e['id']: e for e in doc['elements']}
+    old = {e['id']: e for e in baseline.get('elements', [])}
+    cur = {e['id']: e for e in doc.get('elements', [])}
     out = []
     for i, e in cur.items():
         if i not in old:
@@ -777,34 +1526,65 @@ def _arrow_head_svg(x1, y1, x2, y2, color, sw, kind='arrow'):
         return ''
     ang = math.atan2(y2 - y1, x2 - x1)
     size = max(10.0, sw * 4.5)
-    if kind == 'dot':
-        return f'<circle cx="{x2:.2f}" cy="{y2:.2f}" r="{sw * 2:.2f}" fill="{escape(color)}"/>'
+    col = escape(_safe_color(color, TEXT))
+    if kind in ('dot', 'circle', 'circle_outline'):
+        fill = 'none' if kind == 'circle_outline' else col
+        return f'<circle cx="{x2:.2f}" cy="{y2:.2f}" r="{sw * 2.2:.2f}" fill="{fill}" stroke="{col}" stroke-width="{sw:.2f}"/>'
     if kind == 'bar':
         px, py = math.cos(ang + math.pi / 2) * size * 0.5, math.sin(ang + math.pi / 2) * size * 0.5
         return (
             f'<line x1="{x2 - px:.2f}" y1="{y2 - py:.2f}" x2="{x2 + px:.2f}" y2="{y2 + py:.2f}" '
-            f'stroke="{escape(color)}" stroke-width="{sw}" stroke-linecap="round"/>'
+            f'stroke="{col}" stroke-width="{sw:.2f}" stroke-linecap="round"/>'
         )
+    if kind in ('diamond', 'diamond_outline'):
+        fill = 'none' if kind == 'diamond_outline' else col
+        d = size * 0.75
+        bx, by = x2 - d * 2 * math.cos(ang), y2 - d * 2 * math.sin(ang)
+        mx, my = (x2 + bx) / 2, (y2 + by) / 2
+        px, py = math.cos(ang + math.pi / 2) * d * 0.65, math.sin(ang + math.pi / 2) * d * 0.65
+        pts = f'{x2:.2f},{y2:.2f} {mx + px:.2f},{my + py:.2f} {bx:.2f},{by:.2f} {mx - px:.2f},{my - py:.2f}'
+        return f'<polygon points="{pts}" fill="{fill}" stroke="{col}" stroke-width="{sw:.2f}" stroke-linejoin="round"/>'
     spread = 0.48
     lx = x2 - size * math.cos(ang - spread)
     ly = y2 - size * math.sin(ang - spread)
     rx = x2 - size * math.cos(ang + spread)
     ry = y2 - size * math.sin(ang + spread)
-    if kind == 'triangle':
+    if kind in ('triangle', 'triangle_outline'):
+        fill = 'none' if kind == 'triangle_outline' else col
         return (
             f'<polygon points="{x2:.2f},{y2:.2f} {lx:.2f},{ly:.2f} {rx:.2f},{ry:.2f}" '
-            f'fill="{escape(color)}" stroke="{escape(color)}" stroke-width="{sw}" stroke-linejoin="round"/>'
+            f'fill="{fill}" stroke="{col}" stroke-width="{sw:.2f}" stroke-linejoin="round"/>'
         )
     return (
         f'<path d="M {lx:.2f} {ly:.2f} L {x2:.2f} {y2:.2f} L {rx:.2f} {ry:.2f}" '
-        f'fill="none" stroke="{escape(color)}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'fill="none" stroke="{col}" stroke-width="{sw:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
     )
 
 
+def _svg_font_family(font_id):
+    if font_id == 3:
+        return 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+    return 'PingFang SC, Microsoft YaHei, -apple-system, sans-serif'
+
+
+def _svg_wrap_transform(e, body):
+    ang = _safe_num(e.get('angle'), 0.0)
+    if abs(ang) <= 1e-4:
+        return body
+    x0, y0, x1, y1 = _element_bounds({**e, 'angle': 0})
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    deg = math.degrees(ang)
+    return f'<g transform="rotate({deg:.2f} {cx:.2f} {cy:.2f})">{body}</g>'
+
+
 def _render_clean_svg(doc, vx, vy, vw, vh):
+    """消毒的静态矢量 SVG 渲染器（用于 export-svg 与 <noscript> 兜底；遵循数组 z-order）。"""
     live = _live(doc)
-    by_id = {e['id']: e for e in live}
-    bg_color = (doc.get('appState') or {}).get('viewBackgroundColor') or '#ffffff'
+    by_id = {e['id']: e for e in live if 'id' in e}
+    files = doc.get('files') or {}
+    bg_color = _safe_color((doc.get('appState') or {}).get('viewBackgroundColor'), '#ffffff')
+    vx, vy, vw, vh = _safe_num(vx), _safe_num(vy), _safe_num(vw, 100.0), _safe_num(vh, 100.0)
+
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{vh:.0f}" '
         f'viewBox="{vx:.1f} {vy:.1f} {vw:.1f} {vh:.1f}">',
@@ -818,45 +1598,88 @@ def _render_clean_svg(doc, vx, vy, vw, vh):
         return f'<a href="{escape(href, quote=True)}" target="_blank" rel="noopener noreferrer">{body}</a>'
 
     def shape_style(e):
-        fill = 'none' if e.get('backgroundColor') in (None, 'transparent') else escape(e['backgroundColor'])
-        op = e.get('opacity', 100)
-        op_attr = f' opacity="{op / 100:.2f}"' if op is not None and op < 100 else ''
-        return (
-            f'fill="{fill}" stroke="{escape(e["strokeColor"])}" '
-            f'stroke-width="{e.get("strokeWidth", 2)}"{_dash_attr(e)}{op_attr}'
-        )
+        raw_bg = e.get('backgroundColor')
+        fill = 'none' if raw_bg in (None, 'transparent', 'none') else escape(_safe_color(raw_bg, 'none'))
+        stroke = escape(_safe_color(e.get('strokeColor'), TEXT))
+        sw = _safe_num(e.get('strokeWidth'), 2.0)
+        op = _safe_num(e.get('opacity'), 100.0)
+        op_attr = f' opacity="{max(0.0, min(1.0, op / 100.0)):.2f}"' if op < 100.0 else ''
+        return f'fill="{fill}" stroke="{stroke}" stroke-width="{sw:.2f}"{_dash_attr(e)}{op_attr}'
 
-    for e in live:
-        x, y, w, h = e['x'], e['y'], e.get('width', 0), e.get('height', 0)
-        if e['type'] == 'rectangle':
-            rx = min(12, w / 4, h / 4) if e.get('roundness') else 0
-            out.append(wrap_link(e, f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx:.1f}" {shape_style(e)}/>'))
-        elif e['type'] == 'ellipse':
-            out.append(
-                wrap_link(
-                    e,
-                    f'<ellipse cx="{x + w / 2}" cy="{y + h / 2}" rx="{w / 2}" ry="{h / 2}" {shape_style(e)}/>',
-                )
+    def render_text_el(e):
+        fs = _safe_num(e.get('fontSize'), 16.0)
+        lh = _safe_num(e.get('lineHeight'), 1.25)
+        x, y = _safe_num(e.get('x')), _safe_num(e.get('y'))
+        w, h = _safe_num(e.get('width')), _safe_num(e.get('height'))
+        col = escape(_safe_color(e.get('strokeColor'), TEXT))
+        align = e.get('textAlign', 'left')
+        if align == 'center':
+            tx, anchor = x + w / 2, ' text-anchor="middle"'
+        elif align == 'right':
+            tx, anchor = x + w, ' text-anchor="end"'
+        else:
+            tx, anchor = x, ''
+        parts = []
+        cid = e.get('containerId')
+        if cid and cid in by_id and by_id[cid].get('type') in ('arrow', 'line'):
+            parts.append(
+                f'<rect x="{x - 5:.1f}" y="{y - 2:.1f}" width="{w + 10:.1f}" height="{h + 4:.1f}" '
+                f'rx="4" fill="{escape(bg_color)}" opacity="0.94"/>'
             )
-        elif e['type'] == 'diamond':
-            pts = f'{x + w / 2},{y} {x + w},{y + h / 2} {x + w / 2},{y + h} {x},{y + h / 2}'
-            out.append(wrap_link(e, f'<polygon points="{pts}" {shape_style(e)}/>'))
+        spans = ''.join(
+            f'<tspan x="{tx:.2f}" dy="{fs * lh if i else fs * 0.92:.2f}">{escape(line) or " "}</tspan>'
+            for i, line in enumerate(str(e.get('text', '')).split('\n'))
+        )
+        parts.append(
+            f'<text y="{y:.2f}" font-family="{_svg_font_family(e.get("fontFamily"))}" '
+            f'font-size="{fs:.2f}" fill="{col}" style="white-space:pre"{anchor} xml:space="preserve">{spans}</text>'
+        )
+        return wrap_link(e, _svg_wrap_transform(e, ''.join(parts)))
+
+    # 找出绑定在线条上的文字，随对应线条紧后绘制
+    edge_labels = {}
+    deferred_ids = set()
+    for e in live:
+        if e.get('type') == 'text' and e.get('containerId') in by_id:
+            if by_id[e['containerId']].get('type') in ('arrow', 'line'):
+                edge_labels.setdefault(e['containerId'], []).append(e)
+                deferred_ids.add(e['id'])
 
     for e in live:
-        if e['type'] in ('arrow', 'line'):
-            abs_pts = [(e['x'] + px, e['y'] + py) for px, py in e.get('points') or []]
+        eid = e.get('id')
+        if eid in deferred_ids:
+            continue
+        etype = e.get('type')
+        x, y = _safe_num(e.get('x')), _safe_num(e.get('y'))
+        w, h = _safe_num(e.get('width')), _safe_num(e.get('height'))
+
+        if etype == 'rectangle':
+            rx = min(min(w, h) * 0.25, 32.0) if e.get('roundness') else 0.0
+            node = f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="{rx:.1f}" {shape_style(e)}/>'
+            out.append(wrap_link(e, _svg_wrap_transform(e, node)))
+        elif etype == 'ellipse':
+            node = f'<ellipse cx="{x + w / 2:.2f}" cy="{y + h / 2:.2f}" rx="{w / 2:.2f}" ry="{h / 2:.2f}" {shape_style(e)}/>'
+            out.append(wrap_link(e, _svg_wrap_transform(e, node)))
+        elif etype == 'diamond':
+            pts = f'{x + w / 2:.2f},{y:.2f} {x + w:.2f},{y + h / 2:.2f} {x + w / 2:.2f},{y + h:.2f} {x:.2f},{y + h / 2:.2f}'
+            out.append(wrap_link(e, _svg_wrap_transform(e, f'<polygon points="{pts}" {shape_style(e)}/>')))
+        elif etype in ('arrow', 'line'):
+            abs_pts = [(x + _safe_num(px), y + _safe_num(py)) for px, py in e.get('points') or []]
             if len(abs_pts) < 2:
                 continue
             pts = ' '.join(f'{px:.2f},{py:.2f}' for px, py in abs_pts)
-            sw = e.get('strokeWidth', 2)
-            col = e.get('strokeColor', TEXT)
-            op = e.get('opacity', 100)
-            op_attr = f' opacity="{op / 100:.2f}"' if op is not None and op < 100 else ''
+            sw = _safe_num(e.get('strokeWidth'), 2.0)
+            col = _safe_color(e.get('strokeColor'), TEXT)
+            op = _safe_num(e.get('opacity'), 100.0)
+            op_attr = f' opacity="{max(0.0, min(1.0, op / 100.0)):.2f}"' if op < 100.0 else ''
+            closed = etype == 'line' and (e.get('polygon') or abs_pts[0] == abs_pts[-1])
+            raw_bg = e.get('backgroundColor')
+            fill = escape(_safe_color(raw_bg, 'none')) if (closed and raw_bg not in (None, 'transparent', 'none')) else 'none'
             part = (
-                f'<polyline points="{pts}" fill="none" stroke="{escape(col)}" stroke-width="{sw}" '
+                f'<polyline points="{pts}" fill="{fill}" stroke="{escape(col)}" stroke-width="{sw:.2f}" '
                 f'stroke-linecap="round" stroke-linejoin="round"{_dash_attr(e)}{op_attr}/>'
             )
-            if e['type'] == 'arrow':
+            if etype == 'arrow':
                 if e.get('endArrowhead'):
                     part += _arrow_head_svg(
                         abs_pts[-2][0], abs_pts[-2][1], abs_pts[-1][0], abs_pts[-1][1], col, sw, e.get('endArrowhead')
@@ -865,65 +1688,131 @@ def _render_clean_svg(doc, vx, vy, vw, vh):
                     part += _arrow_head_svg(
                         abs_pts[1][0], abs_pts[1][1], abs_pts[0][0], abs_pts[0][1], col, sw, e.get('startArrowhead')
                     )
-            out.append(part)
-
-    for e in live:
-        if e['type'] != 'text':
-            continue
-        fs, lh = e['fontSize'], e.get('lineHeight', 1.25)
-        align = e.get('textAlign', 'left')
-        if align == 'center':
-            tx, anchor = e['x'] + e['width'] / 2, ' text-anchor="middle"'
-        elif align == 'right':
-            tx, anchor = e['x'] + e['width'], ' text-anchor="end"'
+            out.append(_svg_wrap_transform(e, part))
+            for lbl in edge_labels.get(eid, []):
+                out.append(render_text_el(lbl))
+        elif etype == 'text':
+            out.append(render_text_el(e))
+        elif etype == 'image':
+            fobj = files.get(e.get('fileId') or '') or {}
+            data_url = _safe_image_data_url(fobj.get('dataURL'))
+            if data_url:
+                node = f'<image x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" href="{escape(data_url, quote=True)}" preserveAspectRatio="xMidYMid meet"/>'
+                out.append(wrap_link(e, _svg_wrap_transform(e, node)))
+            else:
+                out.append(
+                    f'<g><rect x="{x:.2f}" y="{y:.2f}" width="{max(w, 60):.2f}" height="{max(h, 32):.2f}" '
+                    f'rx="6" fill="#f8f9fa" stroke="#868e96" stroke-dasharray="6 4"/>'
+                    f'<text x="{x + max(w, 60) / 2:.2f}" y="{y + max(h, 32) / 2 + 5:.2f}" font-size="13" '
+                    f'fill="#868e96" text-anchor="middle">[image 缺失]</text></g>'
+                )
         else:
-            tx, anchor = e['x'], ''
-        # 线上标签加浅色底块，避免线条穿字
-        cid = e.get('containerId')
-        if cid and cid in by_id and by_id[cid]['type'] in ('arrow', 'line'):
+            pw, ph = max(w, 96.0), max(h, 36.0)
             out.append(
-                f'<rect x="{e["x"] - 4:.1f}" y="{e["y"] - 2:.1f}" '
-                f'width="{e["width"] + 8:.1f}" height="{e["height"] + 4:.1f}" '
-                f'rx="4" fill="{escape(bg_color)}" opacity="0.92"/>'
+                f'<g><rect x="{x:.2f}" y="{y:.2f}" width="{pw:.2f}" height="{ph:.2f}" '
+                f'rx="6" fill="#fff9db" stroke="#e8590c" stroke-dasharray="6 4"/>'
+                f'<text x="{x + pw / 2:.2f}" y="{y + ph / 2 + 5:.2f}" font-size="13" '
+                f'fill="#e8590c" text-anchor="middle">[暂不支持: {escape(str(etype))}]</text></g>'
             )
-        spans = ''.join(
-            f'<tspan x="{tx:.2f}" dy="{fs * lh if i else fs * 0.92:.2f}">{escape(line) or " "}</tspan>'
-            for i, line in enumerate(e['text'].split('\n'))
-        )
-        node = (
-            f'<text y="{e["y"]:.2f}" font-family="PingFang SC, Microsoft YaHei, -apple-system, sans-serif" '
-            f'font-size="{fs}" fill="{escape(e["strokeColor"])}"{anchor} xml:space="preserve">{spans}</text>'
-        )
-        out.append(wrap_link(e, node))
 
     out.append('</svg>')
     return '\n'.join(out)
 
 
 def export_svg(doc, out_path, padding=40):
-    """导出紧边界矢量 SVG（非正方形裁剪，适合嵌入 Markdown 或 to-html）。"""
+    """导出紧边界消毒矢量 SVG（非正方形裁剪，适合嵌入 Markdown 或 to-html）。"""
     live = _live(doc)
     x0, y0, x1, y1 = _doc_bounds(live)
-    vx, vy = x0 - padding, y0 - padding
-    vw, vh = max(100.0, (x1 - x0) + padding * 2), max(100.0, (y1 - y0) + padding * 2)
+    pad = _safe_num(padding, 40.0)
+    vx, vy = x0 - pad, y0 - pad
+    vw, vh = max(100.0, (x1 - x0) + pad * 2), max(100.0, (y1 - y0) + pad * 2)
     _atomic_write_text(out_path, _render_clean_svg(doc, vx, vy, vw, vh) + '\n')
     return out_path
 
 
-def render_preview(doc, out_dir, name='preview', region=None, max_px=3000):
-    """按正方形取景渲染 SVG，再用 macOS Quick Look 转 PNG。返回 PNG 路径；无 qlmanage 时返回 SVG 路径。
-    预览用系统字体、无手绘效果，只用于核对版面。region=(x, y, size)。"""
+def find_chrome():
+    """查找本机可用的 Chrome / Chromium 二进制（用于无头截图预览与浏览器自测）。"""
+    env_bin = os.environ.get('CHROME_BIN')
+    if env_bin and os.path.isfile(env_bin) and os.access(env_bin, os.X_OK):
+        return env_bin
+    candidates = [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    ]
+    for path in candidates:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    for name in ('google-chrome', 'chromium', 'chromium-browser', 'chrome'):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def _preview_via_chrome(doc, out_dir, name, max_px=3000, padding=40):
+    chrome = find_chrome()
+    if not chrome:
+        return None
+    live = _live(doc)
+    x0, y0, x1, y1 = _doc_bounds(live)
+    vw = max(240, int(math.ceil((x1 - x0) + padding * 2)))
+    vh = max(200, int(math.ceil((y1 - y0) + padding * 2)))
+    scale = min(1.0, max_px / max(vw, vh))
+    win_w = max(240, int(math.ceil(vw * scale)))
+    win_h = max(200, int(math.ceil(vh * scale)))
+
+    os.makedirs(out_dir, exist_ok=True)
+    html_path = os.path.join(out_dir, f'.{name}-preview.html')
+    png_path = os.path.join(out_dir, f'{name}.png')
+    render_html(doc, html_path, title=name, padding=padding, preview_mode=True)
+    try:
+        res = subprocess.run(
+            [
+                chrome,
+                '--headless=new',
+                '--disable-gpu',
+                '--no-sandbox',
+                '--hide-scrollbars',
+                f'--window-size={win_w},{win_h}',
+                f'--screenshot={png_path}',
+                f'file://{os.path.abspath(html_path)}',
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=25,
+            check=False,
+        )
+        if res.returncode == 0 and os.path.exists(png_path) and os.path.getsize(png_path) > 0:
+            return png_path
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    finally:
+        if os.path.exists(html_path):
+            os.remove(html_path)
+    return None
+
+
+def render_preview(doc, out_dir, name='preview', region=None, max_px=3000, engine='auto'):
+    """渲染预览 PNG。默认优先用无头 Chrome 直接截取真实 Rough.js HTML（与最终交付一致）；
+    指定 region 或无 Chrome 时自动回退到 macOS Quick Look / 静态 SVG。
+    """
+    if region is None and engine in ('auto', 'chrome'):
+        chrome_png = _preview_via_chrome(doc, out_dir, name=name, max_px=max_px)
+        if chrome_png:
+            return chrome_png
+
     live = _live(doc)
     if region:
         vx, vy, size = region
     else:
         x0, y0, x1, y1 = _doc_bounds(live)
-        size = max(x1 - x0, y1 - y0, 200.0) + 80  # Quick Look 会裁成正方形，取景直接用正方形
+        size = max(x1 - x0, y1 - y0, 200.0) + 80
         vx, vy = x0 - 40, y0 - 40
     os.makedirs(out_dir, exist_ok=True)
     svg_path = os.path.join(out_dir, f'{name}.svg')
     _atomic_write_text(svg_path, _render_clean_svg(doc, vx, vy, size, size) + '\n')
-    if not shutil.which('qlmanage'):
+    if engine == 'svg' or not shutil.which('qlmanage'):
         return svg_path
     png = svg_path + '.png'
     if os.path.exists(png):
@@ -941,7 +1830,7 @@ def _infer_title(doc, out_path):
     live = _live(doc)
     texts = [e for e in live if e['type'] == 'text' and not e.get('containerId') and e.get('text', '').strip()]
     if texts:
-        top_text = max(texts, key=lambda e: (e.get('fontSize', 0), -e.get('y', 0)))
+        top_text = max(texts, key=lambda e: (_safe_num(e.get('fontSize')), -_safe_num(e.get('y'))))
         first_line = top_text['text'].strip().splitlines()[0].strip()
         if first_line:
             return first_line[:60]
@@ -954,30 +1843,34 @@ def _read_asset(name):
         return f.read()
 
 
-def render_html(doc, out_path, title=None, padding=48):
+def render_html(doc, out_path, title=None, padding=48, preview_mode=False):
     """将 .excalidraw 渲染为完全离线、零 React 的单文件交互 HTML（内置 Rough.js 手绘引擎）。"""
     page_title = title or _infer_title(doc, out_path)
+    pad = _safe_num(padding, 48.0)
     rough_js = _read_asset('rough.min.js')
     viewer_css = _read_asset('viewer.css')
     viewer_js = _read_asset('viewer.js')
 
+    # 全量转义 <、>、& 与 Unicode 行分隔符，彻底杜绝 <!-- + <script 双重转义截断
     safe_json = (
         json.dumps(doc, ensure_ascii=False)
-        .replace('</', '<\\/')
+        .replace('&', '\\u0026')
+        .replace('<', '\\u003c')
+        .replace('>', '\\u003e')
         .replace('\u2028', '\\u2028')
         .replace('\u2029', '\\u2029')
     )
-    # 同步生成 <noscript> 静态矢量兜底图
     live = _live(doc)
     x0, y0, x1, y1 = _doc_bounds(live)
     fallback_svg = _render_clean_svg(
         doc,
-        x0 - padding,
-        y0 - padding,
-        max(100.0, (x1 - x0) + padding * 2),
-        max(100.0, (y1 - y0) + padding * 2),
+        x0 - pad,
+        y0 - pad,
+        max(100.0, (x1 - x0) + pad * 2),
+        max(100.0, (y1 - y0) + pad * 2),
     )
     filename_stem = os.path.splitext(os.path.basename(out_path))[0] or 'diagram'
+    body_cls = ' class="is-preview"' if preview_mode else ''
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -989,11 +1882,12 @@ def render_html(doc, out_path, title=None, padding=48):
 {viewer_css}
 </style>
 </head>
-<body data-filename="{escape(filename_stem, quote=True)}">
+<body{body_cls} data-filename="{escape(filename_stem, quote=True)}" data-padding="{pad:.0f}">
   <header class="toolbar" role="toolbar" aria-label="画布工具栏">
     <div class="toolbar-left">
       <span class="doc-title" title="{escape(page_title, quote=True)}">{escape(page_title)}</span>
       <span class="meta-badge" id="meta-count"></span>
+      <span class="warn-badge" id="meta-warn" hidden></span>
     </div>
     <div class="toolbar-center">
       <button type="button" id="btn-zoom-out" title="缩小 (-)">−</button>
@@ -1013,7 +1907,7 @@ def render_html(doc, out_path, title=None, padding=48):
     <div class="canvas-layer" id="canvas-layer">
       <svg id="scene" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
-    <div class="hint-pill" id="hint-pill">滚轮缩放 · 拖拽平移 · 双击适配</div>
+    <div class="hint-pill" id="hint-pill">滚轮/拖拽平移 · 捏合/⌘滚轮缩放 · 双击适配</div>
     <noscript>
       <div class="noscript-wrap">
         <p>浏览器已禁用 JavaScript，以下为静态矢量视图：</p>
@@ -1035,19 +1929,29 @@ def render_html(doc, out_path, title=None, padding=48):
     return out_path
 
 
+def _emit_unsupported_warning(doc):
+    unsup = unsupported_elements(doc)
+    if unsup:
+        detail = ', '.join(f'{k}×{v}' for k, v in sorted(unsup.items()))
+        print(f'WARN: 包含暂不支持完整还原的元素类型（{detail}），已以占位框替代', file=sys.stderr)
+
+
 def _main(argv=None):
     p = argparse.ArgumentParser(description='Excalidraw 画布校验、预览、矢量导出、离线 HTML 渲染与增量修改')
     sub = p.add_subparsers(dest='cmd', required=True)
 
-    a = sub.add_parser('preview', help='渲染正方形预览（macOS Quick Look 转 PNG）')
+    a = sub.add_parser('preview', help='渲染预览 PNG（优先无头 Chrome 截真实 HTML，回退 Quick Look / SVG）')
     a.add_argument('file')
     a.add_argument('--region', nargs=3, type=float, metavar=('X', 'Y', 'SIZE'))
     a.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'excalidraw-preview'))
     a.add_argument('--name', default='preview')
+    a.add_argument('--engine', choices=('auto', 'chrome', 'qlmanage', 'svg'), default='auto')
 
-    sub.add_parser('check', help='静态检查：重复 id、双向绑定、悬空引用、文字越界').add_argument('file')
+    a = sub.add_parser('check', help='静态检查：绑定、越界、重叠、穿越与不支持元素')
+    a.add_argument('file')
+    a.add_argument('--strict', action='store_true', help='将告警（连线穿越、不支持元素）也视为失败')
 
-    a = sub.add_parser('export-svg', help='导出紧边界矢量 SVG（适合嵌入 Markdown / to-html）')
+    a = sub.add_parser('export-svg', help='导出紧边界消毒矢量 SVG（适合嵌入 Markdown / to-html）')
     a.add_argument('file')
     a.add_argument('-o', '--output', required=True, help='输出 .svg 路径')
     a.add_argument('--padding', type=float, default=40.0, help='画布外边距（px，默认 40）')
@@ -1058,11 +1962,11 @@ def _main(argv=None):
     a.add_argument('--title', help='页面标题（默认取画布最大标题文字）')
     a.add_argument('--padding', type=float, default=48.0, help='画布外边距（px，默认 48）')
 
-    a = sub.add_parser('edits', help='列出相对基线的新增/修改/删除元素')
+    a = sub.add_parser('edits', help='列出相对上次交付快照（或指定基线）的新增/修改/删除元素')
     a.add_argument('file')
     a.add_argument('--baseline')
 
-    a = sub.add_parser('patch', help='按原文精确替换文字（先备份再原子写）')
+    a = sub.add_parser('patch', help='按原文精确替换文字（先备份再原子写并刷新交付快照）')
     a.add_argument('file')
     a.add_argument('changes', help='JSON 文件：[{"old": "...", "new": "...", "count": 1}]')
 
@@ -1071,17 +1975,38 @@ def _main(argv=None):
     args = p.parse_args(argv)
 
     if args.cmd == 'preview':
-        print(render_preview(load(args.file), args.out, args.name, tuple(args.region) if args.region else None))
+        doc = load(args.file)
+        _emit_unsupported_warning(doc)
+        print(
+            render_preview(
+                doc,
+                args.out,
+                args.name,
+                tuple(args.region) if args.region else None,
+                engine=args.engine,
+            )
+        )
     elif args.cmd == 'check':
-        problems = check(load(args.file))
-        print('\n'.join(problems) if problems else 'OK：绑定完整，未发现文字越界')
-        return 1 if problems else 0
+        rep = check_report(load(args.file))
+        for msg in rep['errors']:
+            print(f'ERROR: {msg}')
+        for msg in rep['warnings']:
+            print(f'WARN:  {msg}')
+        if not rep['errors'] and not rep['warnings']:
+            print('OK：绑定完整，未发现文字越界、重叠或穿越')
+        if rep['errors'] or (args.strict and rep['warnings']):
+            return 1
+        return 0
     elif args.cmd == 'export-svg':
-        print(export_svg(load(args.file), args.output, padding=args.padding))
+        doc = load(args.file)
+        _emit_unsupported_warning(doc)
+        print(export_svg(doc, args.output, padding=args.padding))
     elif args.cmd == 'render':
-        print(render_html(load(args.file), args.output, title=args.title, padding=args.padding))
+        doc = load(args.file)
+        _emit_unsupported_warning(doc)
+        print(render_html(doc, args.output, title=args.title, padding=args.padding))
     elif args.cmd == 'edits':
-        rows = edits(load(args.file), load(args.baseline) if args.baseline else None)
+        rows = edits(load(args.file), load(args.baseline) if args.baseline else None, path=args.file)
         for state, e in rows:
             snippet = (e.get('text') or '').replace('\n', '⏎')[:24]
             print(f'{state:8} {e["type"]:10} v{e.get("version", 1):<4} ({round(e["x"])}, {round(e["y"])}) {snippet}')
@@ -1091,7 +2016,7 @@ def _main(argv=None):
         with open(args.changes, encoding='utf-8') as f:
             n = patch_texts(doc, json.load(f))
         print('备份：', backup(args.file))
-        dump(doc, args.file)
+        dump(doc, args.file, record_snapshot=True)
         print(f'已修改 {n} 处文字')
     elif args.cmd == 'backup':
         print(backup(args.file))

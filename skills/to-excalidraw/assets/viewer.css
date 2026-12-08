@@ -6,6 +6,9 @@
   --text-muted: #59636e;
   --accent: #1971c2;
   --accent-bg: #e7f5ff;
+  --warn-text: #c2410c;
+  --warn-bg: #fff4e6;
+  --warn-border: #ffd8a8;
   --btn-hover: #f1f3f5;
   --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
   --bar-h: 48px;
@@ -67,16 +70,26 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 340px;
+  max-width: 320px;
 }
 
-.meta-badge {
+.meta-badge,
+.warn-badge {
   font-size: 12px;
-  color: var(--text-muted);
-  background: #eef1f4;
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
+}
+
+.meta-badge {
+  color: var(--text-muted);
+  background: #eef1f4;
+}
+
+.warn-badge {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
 }
 
 .toolbar button {
@@ -126,6 +139,9 @@ body {
   overflow: hidden;
   cursor: grab;
   outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   background-color: var(--bg-page);
 }
 
@@ -143,7 +159,6 @@ body {
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
 
 #scene {
@@ -159,6 +174,10 @@ body {
 
 .excal-link:hover {
   filter: drop-shadow(0 0 4px rgba(25, 113, 194, 0.35));
+}
+
+.excal-passthrough {
+  pointer-events: none;
 }
 
 .hint-pill {
@@ -187,6 +206,23 @@ body {
   height: auto;
   background: #ffffff;
   border: 1px solid var(--border);
+}
+
+/* 无头截图预览模式：隐藏顶栏与提示，紧贴画布 */
+body.is-preview .toolbar,
+body.is-preview .hint-pill {
+  display: none !important;
+}
+
+body.is-preview .stage {
+  top: 0;
+  background: #ffffff !important;
+  background-image: none !important;
+}
+
+body.is-preview #scene {
+  border-radius: 0;
+  box-shadow: none;
 }
 
 @media (max-width: 780px) {
