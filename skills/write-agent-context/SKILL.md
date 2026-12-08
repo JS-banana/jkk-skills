@@ -1,116 +1,95 @@
 ---
 name: write-agent-context
 description: >
-  Create, audit, and maintain agent context files such as AGENTS.md, CLAUDE.md,
-  GEMINI.md, Cursor rules, Copilot instructions, and repo-level AI coding
-  guidance. Use when the user asks to create, optimize, review, consolidate,
-  split, or update persistent instructions for Codex, Claude Code, Cursor,
-  GitHub Copilot, or other coding agents; when AGENTS.md/CLAUDE.md is too long,
-  stale, vague, or causing repeated agent mistakes. Trigger on "帮我写
-  CLAUDE.md", "优化 AGENTS.md", "上下文文件怎么写", "给仓库加 agent 规则", or
-  /write-agent-context. Not for human-facing README or project docs — use
-  write-readme for those.
+  Create, evolve, audit, and maintain agent context files such as AGENTS.md,
+  CLAUDE.md, GEMINI.md, Cursor rules, Copilot instructions, and repo-level AI
+  coding guidance. Use when creating context from scratch, updating context as
+  project structure/modules/workflows/plans evolve, consolidating multi-tool
+  instructions, or fixing stale, bloated, vague, or repeated-mistake rules.
+  Trigger on "帮我写 CLAUDE.md", "优化 AGENTS.md", "项目结构/脚本变了，更新 AGENTS.md",
+  "上下文文件怎么写", "给仓库加 agent 规则", or /write-agent-context. Not for
+  human-facing README or project docs — use write-readme for those.
 license: MIT
 ---
 
 # Write Agent Context
 
-Create high-signal persistent context for coding agents.
-
-The reader is a machine, not a person. Every line is re-read and paid for in
-tokens on every session, so optimize for density of non-inferable facts: exact
-commands, unusual decisions, boundaries, and verification gates the agent
-cannot cheaply discover. Polish, marketing tone, and completeness for its own
-sake are liabilities here — that is README territory (write-readme).
-Apply the deletion test to every line: if removing it would not change agent
-behavior, remove it.
+Every line in a root context file is paid in tokens on every session, so keep
+only non-inferable operating facts: exact commands, module/data boundaries,
+on-demand routing, verification gates, and pointers to live state. Apply the
+deletion test to every line: if removing it would not change agent behavior,
+remove it.
 
 ## Load Rules
 
-- For create, rewrite, consolidation, or deep review tasks, read
-  `references/method.md` and `references/review-rubric.md` before drafting.
-- For evidence-backed claims or research rationale, read
-  `references/evidence.md`; do not rely on external websites unless the user
-  asks to refresh sources.
-- For examples, read `references/examples.md` only after choosing the target
-  shape.
-- For tiny edits under 10 lines, use this file only unless the task involves
-  research claims or structural changes.
+- **Local or Section update**: this file only.
+- **Create, Global consolidation, or Multi-tool consolidation**: also read
+  [method.md](references/method.md).
+- **Formal audit**: also read [review-rubric.md](references/review-rubric.md).
+- **Choosing a structure**: read [examples.md](references/examples.md) after
+  picking scope.
+- **Research or platform-discovery claims**: read
+  [evidence.md](references/evidence.md); do not browse external sites unless
+  asked to refresh sources.
 
 ## Operating Principles
 
-1. Treat existing project docs, package scripts, test config, CI files, and
-   current AGENTS.md/CLAUDE.md files as source of truth.
-2. Write durable operating instructions, not human-facing project docs.
-3. Prefer pointers to canonical docs and scripts over copied summaries.
-4. Keep root context short; use nested files when scope differs by directory.
-5. Ask when policy or permission boundaries are ambiguous.
-6. Remove stale, redundant, vague, and unenforceable rules.
+1. Ground every command, path, and boundary in local source truth; label
+   unverified assumptions.
+2. Apply the deletion test and give each rule **one** canonical home.
+3. Separate durable operating rules from live project state (point to one
+   stable status index; Git owns commits and branches).
+4. Prefer task-driven routing over inline manuals (`@import` is eager, not
+   progressive disclosure).
+5. Pair every prohibition with the working command, path, or alternative.
 
-## Workflow
+## Workflows
 
-### Create New Context
+### 1. Create New Context (Greenfield)
 
-1. Inspect root docs, manifests, CI, test config, and existing agent files.
-2. Identify non-inferable facts: custom commands, unusual toolchain choices,
-   counterintuitive patterns, dangerous operations, and verification gates.
-3. Draft a concise root file using the method reference; add nested files only
-   when directory scope changes.
-4. Cite the local files that informed commands and boundaries.
-5. Run the review rubric and revise until no critical issue remains.
+1. Inspect manifests, CI, test/lint configs, canonical docs, repo-local skills,
+   existing tool files, and user global config (for dedup).
+2. Start minimal (commands + boundaries); expand from observed friction rather
+   than speculative architecture rules for code that does not exist yet.
+3. Ask the user for non-inferable policies (Ask First boundaries, approval
+   gates); never invent them from code.
+4. Draft using [method.md](references/method.md) and
+   [examples.md](references/examples.md), then run step 5 of Update below.
 
-### Review Existing Context
+### 2. Update Existing Context (Evolution, Review, Repeated Mistake)
 
-1. Read the context file and local source files needed to verify its claims.
-2. Score with `references/review-rubric.md`.
-3. Separate findings into incorrect or stale, vague, redundant, overbroad, and
-   missing high-value guidance.
-4. Propose surgical edits; avoid full rewrites unless the file is structurally
-   broken.
-5. Apply edits only when requested or clearly implied by the task.
+1. Re-inventory what changed (paths, scripts, modules, skills, plans, policies)
+   from the repo itself, not from the context file.
+2. **Sweep**: grep every changed noun across all context files (root, nested,
+   adapters, rule dirs). Every hit is in scope.
+3. **Home test**:
+   - **Local**: the fact fits an existing section → edit in place.
+   - **Section**: the section no longer matches reality → rewrite it from facts.
+   - **Global**: no natural home (needs a parenthetical, a "Notes" block, or an
+     appended tail) or the outline no longer mirrors current modules/tasks →
+     consolidate holistically via [method.md](references/method.md#5-maintenance-and-evolution).
+   At any level, merge any rule found in 2+ places into one home.
+4. Reviews stop here: report severity-ordered findings; edit only when
+   authorized.
+5. **Verify**: every referenced path and listed script exists; every nested
+   context file on disk is named in root routing; each changed noun has one
+   home; combined root-to-deepest-nested byte size stays well under the
+   strictest target tool limit. For Section/Global edits, report a change ledger
+   (`removed → evidence`, `moved → destination`, `merged → target`). Never drop
+   a rule you cannot show is obsolete—ask first.
 
-### Consolidate Multi-Tool Instructions
+### 3. Consolidate Multi-Tool Instructions
 
-1. Pick one canonical source, usually `AGENTS.md` for cross-tool repositories.
-2. Preserve separate tool files only for real syntax, scope, or product
-   differences.
-3. Prefer symlinks or short adapter files over parallel copies.
-4. Document precedence and restart requirements for the target tool.
-
-### Update After Repeated Agent Mistakes
-
-1. Capture the exact mistake and why existing context failed.
-2. Add the narrowest durable rule that would have prevented it.
-3. Pair negative rules with the correct command, file pointer, or alternative.
-4. Remove obsolete adjacent rules if the new rule supersedes them.
-
-## Default Sections
-
-Use only sections that have real content:
-
-- Stack: exact versions and non-standard tools.
-- Commands: install, dev, build, test, lint, typecheck, and single-test variants.
-- Non-Obvious Patterns: counterintuitive project rules and their mechanism.
-- Boundaries: Always / Ask First / Never.
-- Testing and Verification: concrete commands and completion gates.
-- Reference Map: links to deeper docs with when to read each.
-
-## Anti-Patterns
-
-- Auto-generated context committed without human pruning.
-- Directory listings the agent can discover.
-- Generic principles such as "be careful" or "follow best practices".
-- Style rules already enforced by formatter or linter.
-- Big architecture essays in root context.
-- Unverified commands or tool versions.
-- Negative-only rules without the correct alternative.
-- Parallel CLAUDE.md, Cursor, and Copilot instruction copies that drift.
+1. Collect unique instructions across all tool files before replacing anything.
+2. Pick one canonical cross-tool source (usually `AGENTS.md`) and move shared
+   rules there.
+3. Replace parallel copies with thin adapters (e.g., `@AGENTS.md` in
+   `CLAUDE.md`) unless unique syntax/scoping is required; note session-restart
+   expectations.
 
 ## Output
 
-When drafting or reviewing, provide:
-
-1. Proposed content or patch.
-2. Short rationale tied to local evidence.
-3. Review-rubric result.
-4. Assumptions, open questions, and any commands not verified.
+Provide: (1) updated content or severity-ordered findings; (2) short rationale
+tied to verified local files (plus change ledger for Section/Global edits);
+(3) unexecuted commands, assumptions, or open policy questions. Include a
+numerical scorecard only for formal audits or when requested.

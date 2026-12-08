@@ -1,225 +1,151 @@
 # Method
 
-Use this file before creating, rewriting, consolidating, or deeply reviewing
-agent context files.
+Use this guide when creating, consolidating, or deeply evolving agent context
+files. For concrete shapes, see [examples.md](examples.md).
 
-## Goal
+## 1. Framing and Language
 
-An agent context file is a compact operating manual for coding agents. It should
-answer only what the agent cannot reliably infer from the repository:
+An agent context file is a compact runtime entry point, not a human README,
+onboarding guide, or changelog. Match the language of the repository's existing
+context files and team communication; keep commands, paths, and identifiers
+verbatim.
 
-- Which commands to run and in what scope.
-- Which local conventions look surprising but are intentional.
-- Which operations are always allowed, require confirmation, or are forbidden.
-- Which checks prove a task is complete.
-- Where deeper project docs live and when to read them.
+## 2. Source Discovery
 
-It is not a README, architecture guide, changelog, onboarding manual, or style
-guide for humans.
+Inspect local source-of-truth files before drafting:
 
-## Cost Model
+- Existing context files: root and nested `AGENTS.md`, `AGENTS.override.md`,
+  `CLAUDE.md`, `.cursor/rules/*`, `.github/copilot-instructions.md`, `GEMINI.md`.
+- User global config (e.g., `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`) to
+  avoid copying personal preferences into repo files.
+- Manifests & runners: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`,
+  `Makefile`, `justfile`, `Taskfile.yml`.
+- Verification & CI: `.github/workflows/*`, test/lint/typecheck/formatter
+  configs, codegen/sync/release scripts.
+- Canonical docs, repo-local skills/templates, and live status docs.
 
-Context files are loaded into every session. Each line has a recurring token
-cost and competes with task context, so a rule earns its place only by
-preventing a likely mistake or saving repeated discovery. This is the core
-difference from human docs: a README is read once by a person who needs
-persuasion and visual hierarchy; a context file is read every run by a machine
-that needs facts it cannot infer.
+Never invent commands from ecosystem defaults when a manifest or CI file exists.
 
-Apply the deletion test line by line: if removing the line would not change how
-the agent behaves, delete it.
+## 3. Layering and Loading
 
-## Language
+### Three-Layer Loading Model
 
-Match the language of the repository's existing context files and team
-communication. If the team works in Chinese, write the context file in Chinese;
-commands, paths, and code identifiers stay verbatim. Do not mix languages
-within one file without reason.
+| Layer | Loading Behavior | What Belongs Here |
+| --- | --- | --- |
+| Always-loaded | Root file + `@import` files, paid on every session | Project frame, boundary map, task routing, cross-cutting commands & boundaries |
+| Directory-scoped | Nested context files (auto-load mechanics vary by tool) | Extra rules specific to that subtree |
+| On-demand | Routed docs; skills loaded via their own descriptions | Deep contracts, schemas, release runbooks, checklists |
 
-## Source Discovery
+- **`@import` is eager, not progressive disclosure**—split for readability only,
+  not token savings.
+- **Route every nested file from root**: tools differ on nested discovery (see
+  `evidence.md`), so name every nested context file once in root routing.
+- **Skills vs docs vs nested files**: put reusable procedures in repo-local
+  skills (name a skill in root only when its trigger is non-obvious or
+  mandatory, without copying its description); put stable specs/runbooks in
+  docs; create a nested context file only when a subtree has its own toolchain
+  or distinct rule set.
 
-Read local source-of-truth files before writing:
+### What Belongs in Root (Canonical Building Blocks)
 
-- Existing `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `.cursorrules`,
-  `.cursor/rules/*`, `.github/copilot-instructions.md`, `GEMINI.md`.
-- Manifests: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`,
-  `pom.xml`, `build.gradle`, `Makefile`, `justfile`, `Taskfile.yml`.
-- CI and verification: `.github/workflows/*`, test config, lint config,
-  typecheck config, formatter config.
-- Project docs that are already canonical: `README.md`, `CONTRIBUTING.md`,
-  `docs/*`, ADRs, architecture notes.
+Include only blocks that carry real non-inferable signal:
 
-Do not invent commands from ecosystem defaults when a local manifest or CI file
-exists. If a command is likely but unverified, label it as an assumption.
+- **Project Frame & Live-State Pointer**: 1–2 sentences + live-state contract.
+- **Module & Boundary Map** (only when non-obvious): areas with non-inferable
+  read-only, generated, gitignored, or single-owner rules.
+- **On-Demand Task Routing**: task type → doc/nested file to read first →
+  skill/command → verifiable done gate.
+- **Commands, Verification Gates & Non-Default Toolchain**: exact scripts,
+  single-test invocations, and non-default runtime versions.
+- **Boundaries**: Always / Ask First / Never, plus proactive triggers ("when
+  touching X, also run/remind Y").
 
-## Decision Process
+**Link instead of inlining**: long testing/release playbooks, domain specs,
+architecture notes. **Exclude**: discoverable folder trees (`src/ — source`),
+generic slogans ("be careful"), formatter-enforced style rules, README prose,
+completed plans, and one-off bug notes.
 
-1. Define scope:
-   - Global user guidance belongs in the user's global config.
-   - Repository-wide guidance belongs in root `AGENTS.md`.
-   - Package or service-specific guidance belongs in nested context files.
-   - Tool-specific files are adapters unless the tool requires unique syntax.
+### Scope, Dedup, and Budget
 
-2. Classify content:
-   - Include: non-inferable commands, unusual tools, exact verification gates,
-     dangerous operations, project-specific contracts, hard-won repeated agent
-     mistakes.
-   - Link: long testing guides, domain docs, schema docs, architecture notes,
-     release playbooks.
-   - Exclude: directory listings, generic style advice, prose copied from
-     README, long architecture summaries, one-off bug notes.
+- **Nested files**: write only what *adds* to root; if overriding a root rule,
+  mark the override explicitly. Embedded independent checkouts or sub-repos own
+  their own context; the parent records only boundary + route.
+- **Global vs repo dedup**: personal cross-repo habits (tone, commit style)
+  stay in global config; repo policies stay complete in the repo even if also in
+  your global config, because collaborators and other tools do not read your
+  global config.
+- **Size budget**: ~60–150 lines is a readability heuristic (250–300 is a warning);
+  combined root-to-deepest-nested **byte size** is the real truncation limit for
+  tools with fixed byte caps.
 
-3. Write the narrowest useful rule:
-   - Bad: "Be careful with migrations."
-   - Better: "Before editing migrations, run `alembic check`; ask before
-     changing an already-applied migration."
-   - Bad: "Use clean code."
-   - Better: "Use `Result<T, ApiError>` from `src/core/result.ts`; do not throw
-     from service-layer functions."
+### Live-State Read/Write Contract
 
-4. Prefer positive alternatives:
-   - "Do not instantiate HTTP clients directly. Use `src/lib/apiClient.ts`."
-   - "Do not run the full browser suite for CSS-only edits. Run
-     `pnpm test:visual -- --changed`."
+Keep durable rules in `AGENTS.md` and rotating execution state outside it:
 
-5. Keep the root short:
-   - Target 80-180 lines for most repos.
-   - Treat 300 lines as a warning.
-   - If a section grows because it applies only to one package, move it into a
-     nested context file or linked doc.
+- Root holds **one line**: a stable status/index path + when to read (before
+  multi-step work) + when to update (when a step lands) + Git is truth for
+  commits and branches.
+- Do not name rotating individual plan files in `AGENTS.md`; rotate them inside
+  the stable index so `AGENTS.md` does not churn every sprint.
+- On plan close: promote durable conclusions (new commands, modules, boundaries)
+  into `AGENTS.md`/docs via Update, archive the plan, and grep its name to sweep
+  stale mentions.
+- Keep temporary constraints inside their plan. If one must stay always-loaded,
+  tag it with an explicit exit condition—e.g. `(until docs/plans/v2.md closes)`—
+  so closing grep catches it mechanically.
 
-## Recommended Shape
+## 4. Writing High-Signal Rules
 
-Use headings only when there is real content.
+- **Single-home ownership**: path-bound rules live **only** in the Map row;
+  action-bound rules (secrets, deps, push, migrations) live **only** in
+  Boundaries; Done Gate holds **only** verifiable completion checks.
+- **Narrow + positive alternative**:
+  - Weak: "Do not edit generated SDK files."
+  - Strong: "Never hand-edit `packages/sdk/generated/`; edit the OpenAPI spec
+    and run `pnpm sdk:gen`."
+- **Explicit priority on conflicts**: when goals trade off (speed vs
+  correctness, minimal diff vs refactor), state numbered priority explicitly.
 
-```md
-# AGENTS.md
+## 5. Maintenance and Evolution
 
-## Stack
-- Node 22 / pnpm 10 / React 19 / TypeScript strict.
+Use the Sweep + Home Test in `SKILL.md` to decide Local vs Section vs Global
+scope. For **Global consolidation**:
 
-## Commands
-- Install: `pnpm install`
-- Dev: `pnpm dev`
-- Build: `pnpm build`
-- Test all: `pnpm test`
-- Test one: `pnpm vitest run path/to/file.test.ts`
-- Typecheck: `pnpm typecheck`
-- Lint: `pnpm lint`
+1. Re-read manifests, directory boundaries, CI, skills, and the live status
+   index as if entering the repo fresh.
+2. Delete provably obsolete paths, commands, and closed-plan references; never
+   drop a rule you cannot show is obsolete—preserve it or ask the user.
+3. Re-organize sections around current modules and tasks (never append new
+   architecture onto an outdated outline).
+4. Merge duplicates into their single canonical home and move subtree specifics
+   into nested context files or linked docs.
+5. Check root + nested files together for overlap and deliver a change ledger
+   (`removed → evidence`, `moved → destination`, `merged → target`).
 
-## Non-Obvious Patterns
-- `client.api` returns `ApiResult`; wrapping it in try/catch is incorrect.
-- Generated files in `src/generated/` are source-controlled; update them with
-  `pnpm generate`, not manual edits.
+**Mistake-triggered update**: `observed mistake → missing/vague/stale/conflict
+→ narrowest durable rule + working alternative → verify`.
 
-## Boundaries
-### Always
-- Read files and run single-test commands.
-- Update tests when changing behavior.
+**Self-maintaining rule to put in generated `AGENTS.md`**: *"When adding,
+renaming, or removing top-level modules, manifest scripts, nested `AGENTS.md`,
+or skills, update the matching Map/Routing row in the same change. Updating
+existing factual rows is part of the change; propose new rules or sections to
+the user first."*
 
-### Ask First
-- Add or remove dependencies.
-- Change database schemas or migrations.
-- Start services that bind external ports.
+## 6. Multi-Tool Strategy and Platform Notes
 
-### Never
-- Commit secrets or `.env` files.
-- Modify `vendor/`, `dist/`, or generated snapshots by hand.
+Keep `AGENTS.md` canonical across tools; collect unique rules from all tool
+files before consolidating parallel copies.
 
-## Verification
-- Before finishing code changes, run the smallest relevant check.
-- If a required check cannot run, report the command and failure reason.
+- **Claude Code**: use a one-line `@AGENTS.md` adapter in `CLAUDE.md` (and
+  optionally in nested `apps/web/CLAUDE.md` where nested `AGENTS.md` exists;
+  verify current Claude Code discovery docs). `.claude/rules/` supports modular
+  topic rules; treat `/init` output as an unpruned draft.
+- **Codex**: layers global and repo `AGENTS.md` from root to cwd
+  (`AGENTS.override.md` takes precedence at the same level; subject to byte
+  limits). Restart the session to verify edits.
+- **Cursor / Copilot**: keep separate files only for genuine glob-scoping or
+  frontmatter syntax.
 
-## Reference Map
-- Read `docs/testing.md` before changing test infrastructure.
-- Read `docs/architecture.md` before changing cross-service contracts.
-```
-
-## Multi-Tool Strategy
-
-Default to one canonical source.
-
-- Use `AGENTS.md` as the canonical cross-tool context when the repo supports
-  multiple agents.
-- For Claude Code, add a `CLAUDE.md` whose content is a one-line `@AGENTS.md`
-  import: it inlines the canonical file at load time. A prose pointer like
-  "read AGENTS.md first" is weaker — it costs an extra action and is not
-  guaranteed to be followed. Note that Claude Code does not load `AGENTS.md`
-  by itself, so an AGENTS.md-only repo silently loses Claude Code coverage.
-- Use Cursor or Copilot-specific files only for product-specific scoping,
-  frontmatter, or activation behavior.
-- Avoid maintaining parallel copies with similar content.
-
-When consolidating:
-
-1. Compare all files for unique instructions.
-2. Move shared instructions into `AGENTS.md`.
-3. Keep tool-specific files as short adapters or scoped rule files.
-4. Document which file is canonical.
-5. Tell the user if restarting the agent session is required for discovery.
-
-## Update Strategy
-
-Update context after real evidence, not speculation.
-
-Good triggers:
-
-- The agent repeatedly makes the same mistake.
-- A command, package manager, or verification gate changes.
-- A finalized architecture decision changes how agents should work.
-- A path-specific rule becomes stable enough to document.
-
-Avoid:
-
-- Adding a rule for a one-off bug.
-- Encoding temporary workaround details.
-- Full rewrites when a single stale command needs changing.
-
-Use this update template:
-
-```md
-Problem observed:
-- [exact mistake]
-
-Root cause in context:
-- Missing / vague / stale / overbroad rule.
-
-Smallest durable edit:
-- [new rule or deletion]
-
-Verification:
-- [file or command proving the edit is accurate]
-```
-
-## Platform Notes
-
-Claude Code:
-
-- Loads user-scope `~/.claude/CLAUDE.md` plus `CLAUDE.md` files found from the
-  project root; nested `CLAUDE.md` files in subdirectories load when the agent
-  works in that directory, and closer files take precedence.
-- `@path/to/file.md` lines inside CLAUDE.md import other files at load time
-  (max depth 5; imports inside code spans and code blocks are ignored). Prefer
-  imports over one oversized file.
-- Rule files under `.claude/rules/` (user or project scope) load as additional
-  persistent instructions; use them for modular topic rules.
-- `/init` bootstraps a CLAUDE.md draft; treat the output as a draft that still
-  needs human pruning, per the auto-generation caution in `evidence.md`.
-- Product behavior changes quickly; verify scope names and limits against
-  current Claude Code docs before stating them to users.
-
-Codex:
-
-- Codex reads AGENTS guidance once per run/session.
-- It layers global and project instructions, with closer files overriding
-  broader files.
-- `AGENTS.override.md` takes precedence over `AGENTS.md` at the same level.
-- Combined project guidance may be truncated by configured byte limits.
-- After editing context files, start a new session or command to verify loading.
-
-General:
-
-- Markdown headings are flexible; there is no universal required schema.
-- Clear commands and boundaries matter more than section names.
-- Instructions are guidance, not hard security controls. Use permissions,
-  hooks, linters, CI, and sandboxing for enforceable constraints.
+Markdown headings are flexible—there is no mandatory schema, and unnumbered
+headings avoid renumbering churn. Context files are guidance, not hard security
+controls; enforce real invariants with linters, hooks, CI, and sandboxing.

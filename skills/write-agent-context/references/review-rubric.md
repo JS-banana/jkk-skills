@@ -1,126 +1,78 @@
 # Review Rubric
 
-Use this file to review an existing or proposed AGENTS.md/CLAUDE.md-style
-context file. Score only what is relevant to the target tool and repository.
+Use these checks for formal audits or before delivering a substantial rewrite.
+Score numerically only during formal audits or when the user asks for a score.
 
 ## Critical Failures
 
-Any critical failure should block a "good" rating until fixed:
+Any critical failure blocks acceptance until fixed:
 
-- Commands are invented, stale, or contradict local manifests/CI.
+- Commands, paths, or script names are invented, stale, or contradict local
+  manifests/CI.
 - File contains secrets, credentials, tokens, or private endpoints that should
   not be committed.
-- Rules permit destructive operations without confirmation.
+- Rules permit destructive, external, or irreversible actions without
+  confirmation.
 - Instructions conflict without explicit priority.
-- The file exceeds tool size limits or likely truncates important guidance.
-- The file claims external research numbers without a local evidence source.
+- Combined root-to-nested guidance likely exceeds tool byte limits and truncates
+  critical rules.
+- File cites external research numbers without a local evidence source.
 
-## Scorecard
+## Review Dimensions (Optional 100-Point Scorecard)
 
-Total: 100 points
-
-| Dimension | Points | Checks |
+| Dimension | Optional Pts | What to Verify |
 | --- | ---: | --- |
-| Source Truth | 20 | Commands and paths trace to local files; assumptions are labeled; stale claims removed. |
-| Signal Density | 20 | Mostly non-inferable rules; little duplicated README content; root file stays lean. |
-| Actionability | 20 | Rules are concrete, executable, and paired with commands, files, or examples. |
-| Scope and Precedence | 15 | Global vs repo vs nested guidance is clear; multi-tool files do not drift. |
-| Safety Boundaries | 15 | Always / Ask First / Never boundaries cover dependencies, deletion, secrets, DB/schema, git, generated files. |
-| Verification | 10 | Completion checks and fallback reporting are explicit and realistic. |
+| Source Truth & Freshness | 20 | Commands, paths, and skills trace to local files; closed plans removed; live state behind one stable pointer |
+| Signal Density & Non-Duplication | 20 | Every line passes the deletion test; each rule has one home (path rules in Map, action rules in Boundaries); no patch tail |
+| Progressive Disclosure & Scope | 20 | Root stays lean; every nested context file on disk is routed from root; nested files only add/override; multi-tool adapters do not drift |
+| Actionability | 15 | Concrete, narrow rules paired with working commands, files, or positive alternatives |
+| Safety Boundaries | 15 | Always / Ask First / Never cover deps, deletion, secrets, DB/schema, git/remote, and generated outputs |
+| Verification | 10 | Verifiable completion gates (not policy rules) and honest fallback reporting when a check cannot run |
 
-Grade:
-
-- S: 90-100, usable as-is.
-- A: 80-89, minor edits.
-- B: 70-79, usable but missing important precision.
-- C: 60-69, needs focused rewrite.
-- D: 40-59, likely harmful or noisy.
-- F: under 40, replace from source truth.
+Optional grades: S (90–100, usable as-is) · A (80–89, minor edits) · B (70–79,
+missing precision) · C (60–69, focused rewrite) · D (40–59, noisy/harmful) ·
+F (<40, rebuild from source truth).
 
 ## Review Procedure
 
-1. Inventory files:
-   - Root and nested context files.
-   - Tool-specific instruction files.
-   - Manifests and CI used to verify commands.
-
-2. Verify claims:
-   - Run or inspect scripts for every listed command.
-   - Check package manager and language versions.
-   - Confirm referenced paths exist.
-   - Check whether protected directories are actually generated/vendor/build
-     outputs.
-
-3. Mark each issue:
-   - Severity: critical / high / medium / low.
-   - Category: stale, vague, redundant, missing, overbroad, conflict, unsafe.
-   - Fix: delete, narrow, replace with command, move to nested file, or link.
-
-4. Recommend shape:
-   - Keep root if guidance applies repo-wide.
-   - Split nested files if rules apply only to a package/service.
-   - Consolidate parallel files if content is mostly shared.
-   - Keep adapters if product-specific syntax is needed.
-
-5. Report:
-   - Findings first, ordered by severity.
-   - Then score and short rationale.
-   - Then proposed patch or rewritten file.
+1. **Inventory**: root and nested context files, tool adapters, manifests, CI,
+   repo-local skills, and live status docs.
+2. **Verify claims**: inspect scripts for every command, confirm all referenced
+   paths exist, and verify every nested context file on disk is named in root.
+3. **Classify findings**:
+   - **Severity**: `critical` / `high` / `medium` / `low` (root omitting a
+     nested context file or a Section/Global rewrite without a change ledger is
+     at least `high`).
+   - **Category**: `stale`, `vague`, `redundant`, `missing`, `overbroad`,
+     `conflict`, `unsafe`, `patch-debt`.
+   - **Fix verb**: `delete`, `narrow`, `replace`, `merge`, `move-down`, `link`.
+4. **Report**: findings first ordered by severity, then proposed edit or
+   consolidation (plus optional scorecard if formal audit/requested).
 
 ## Common Fix Patterns
 
-Vague to actionable:
-
-```md
-Bad:
-- Be careful with database migrations.
-
-Good:
-- Ask before editing an already-applied migration. For new migrations, run
-  `alembic check` and `pytest tests/db` before finishing.
-```
-
-Redundant to pointer:
-
-```md
-Bad:
-- [50 lines of release process copied from docs/release.md]
-
-Good:
-- Before release tasks, read `docs/release.md`; it is the canonical checklist.
-```
-
-Negative-only to alternative:
-
-```md
-Bad:
-- Do not edit generated clients manually.
-
-Good:
-- Do not edit `src/generated/client/*` manually. Update the schema and run
-  `pnpm generate:client`.
-```
-
-Overbroad to scoped:
-
-```md
-Bad:
-- Always run the full test suite.
-
-Good:
-- Run the smallest relevant test first. Run `pnpm test` before finishing
-  changes that touch shared packages or public APIs.
-```
-
-Conflict to priority:
-
-```md
-Bad:
-- Ship quickly.
-- Do not finish until all tests pass.
-
-Good:
-- Priority 1: preserve correctness and run required checks.
-- Priority 2: keep the change small.
-- Priority 3: optimize for speed.
-```
+- **Patch debt → single home**: repeated warnings or parenthetical add-ons in
+  `Never` → move path rule into one Map row and delete duplicates elsewhere.
+- **Inline progress log → stable status pointer**: dated sprint bullets in
+  `AGENTS.md` → one line naming `docs/status.md`, when to read, when to update,
+  and Git as commit/branch truth.
+- **Vague → actionable**: "Be careful with migrations" → "Run `alembic check`
+  and `pytest tests/db` for new migrations; ask before editing an applied
+  migration."
+- **Redundant summary → task pointer**: 50 lines of release steps → "For
+  releases, follow `docs/release.md` and `.agents/skills/release/SKILL.md`."
+- **Negative-only → positive alternative**: "Do not edit generated clients" →
+  "Never hand-edit `packages/sdk/generated/`; update the schema and run
+  `pnpm sdk:gen`."
+- **Overbroad → scoped**: "Always run the full test suite" → "Run the smallest
+  relevant test first; run `pnpm test` before finishing changes to shared
+  packages or public APIs."
+- **Conflict → priority**: "Ship quickly" + "Never finish until all tests pass"
+  → "Priority 1: correctness and required checks. Priority 2: small diff.
+  Priority 3: speed."
+- **Discoverable tree → non-inferable boundary map**: `src/ — source; tests/ —
+  tests` → list only areas with hidden rules (`archive/` read-only,
+  `packages/sdk/generated/` codegen-only).
+- **Auto-generated draft / parallel copies**: prune boilerplate from `/init`
+  output; replace drifting `CLAUDE.md` / Cursor prose copies with thin adapters
+  pointing to `AGENTS.md`.

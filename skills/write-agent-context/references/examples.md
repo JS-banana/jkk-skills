@@ -1,10 +1,11 @@
 # Examples
 
-Use these as reusable shapes, not templates to copy blindly.
+Reusable shapes across repository sizes and lifecycle stages. Omit any heading
+that has no real non-inferable content.
 
-## Before / After Rewrite
+## Before / After Rewrite (Deletion Test)
 
-Before — every line fails the deletion test:
+Before — generic, discoverable, and unactionable:
 
 ```md
 # CLAUDE.md
@@ -26,7 +27,7 @@ cannot infer:
 ```md
 # CLAUDE.md
 
-## Stack
+## Toolchain
 - React 19 / Vite 6 / pnpm 9 / PostgreSQL 16.
 
 ## Commands
@@ -41,15 +42,15 @@ cannot infer:
 - Edit already-applied migrations in `migrations/`.
 ```
 
-Why: the directory listing is discoverable, "best practices" and "be careful"
+Why: the directory tree is discoverable, "best practices" and "be careful"
 change no behavior, and "make sure the code works" became a concrete command.
 
-## Minimal Root AGENTS.md
+## Minimal Greenfield Root `AGENTS.md`
 
 ```md
 # AGENTS.md
 
-## Stack
+## Toolchain
 - Node 22 / pnpm 10 / TypeScript strict / PostgreSQL 16.
 
 ## Commands
@@ -64,34 +65,61 @@ change no behavior, and "make sure the code works" became a concrete command.
 ## Non-Obvious Patterns
 - API helpers return `ApiResult`; do not wrap them in try/catch unless the
   function explicitly throws.
-- `src/generated/*` is generated. Change schemas and run `pnpm generate`.
+- `packages/sdk/generated/*` is generated; change OpenAPI specs and run
+  `pnpm sdk:gen`.
 
 ## Boundaries
-### Always
-- Read files and run focused tests.
-- Update tests when behavior changes.
-
-### Ask First
-- Add dependencies.
-- Change database schemas or migrations.
-- Delete files.
-
-### Never
-- Commit secrets or `.env` files.
-- Modify `dist/`, `vendor/`, or generated files by hand.
+- **Always**: Read files, run focused tests, and update tests when behavior changes.
+- **Ask First**: Add dependencies, alter DB schemas/migrations, or delete files.
+- **Never**: Commit secrets or `.env` files; hand-edit `dist/` or `vendor/`.
 
 ## Verification
-- Run the smallest relevant check before finishing.
-- If a check cannot run, report the command and reason.
+- Run the smallest relevant check before finishing; if a check cannot run,
+  report the command and failure reason.
 ```
 
-## Reference Map Section
+## Evolving Multi-Module / Task-Routed Root `AGENTS.md`
+
+Every rule lives once: path-bound rules in the Map, action-bound rules in
+Boundaries, and verifiable checks in Done Gate.
 
 ```md
-## Reference Map
-- Read `docs/testing.md` before changing test helpers or CI.
-- Read `docs/architecture.md` before changing cross-service contracts.
-- Read `docs/release.md` only for release tasks.
+# AGENTS.md
+
+Canonical entry point for all agents (`CLAUDE.md` imports this file).
+Live status & active plans: read `docs/status.md` before multi-step work and
+update it when a milestone lands; Git is truth for commits and branches.
+
+## Commands
+- Repo verify: `pnpm verify`
+- Regenerate SDK: `pnpm sdk:gen`
+
+## Module & Boundary Map
+
+| Area | Role | Read-Write Rule |
+| --- | --- | --- |
+| `archive/` | Completed specs and legacy plans | Read-only |
+| `apps/web/` | Frontend app (`apps/web/AGENTS.md`) | Never hand-edit `dist/` |
+| `packages/sdk/generated/` | Generated TypeScript client | Never hand-edit; run `pnpm sdk:gen` |
+
+## Task Routing
+
+| Task | Read First | Skill / Command | Done Gate |
+| --- | --- | --- | --- |
+| Web UI / routing | `apps/web/AGENTS.md` | `pnpm --filter web test` | Focused test + `pnpm verify` pass |
+| Schema / migration | `docs/data-model.md` | `pnpm db:check` | `alembic check` + `pytest tests/db` pass |
+| Release | `docs/release.md` | `.agents/skills/release/SKILL.md` | Release smoke check passes |
+
+## Boundaries & Triggers
+- **Proactive trigger**: When changes touch `specs/openapi.yaml`, run
+  `pnpm sdk:gen` and verify zero diff drift before finishing.
+- **Same-change update**: When adding, renaming, or removing top-level modules,
+  manifest scripts, nested `AGENTS.md`, or skills, update the matching
+  Map/Routing row in the same change; propose new rules or sections to the user
+  first.
+- **Ask First**: Editing already-applied migrations, deleting source assets,
+  committing, pushing, or deploying.
+- **Never**: Commit secrets or `.env` files.
 ```
 
 ## Nested Package Context
@@ -99,46 +127,37 @@ change no behavior, and "make sure the code works" became a concrete command.
 ```md
 # apps/web/AGENTS.md
 
-## Web App Rules
-- Use `pnpm --filter web test` for focused web tests.
+## Web Rules
+- Run focused tests with `pnpm --filter web test -- path/to/file.test.ts`.
 - Run Playwright only when UI behavior, routing, or accessibility changes.
-- Do not edit generated route files directly; run `pnpm --filter web routes`.
+- Never hand-edit generated route manifests; run `pnpm --filter web routes`.
 ```
 
-## Multi-Tool Adapter
+## Multi-Tool Adapter (`CLAUDE.md`)
 
-Use when `AGENTS.md` is canonical but another tool expects a specific file.
-Default for Claude Code — a one-line import adapter that inlines the canonical
-file at load time, so only AGENTS.md is ever maintained:
-
-```md
-This repository uses AGENTS.md as the canonical agent context file; this file
-only adapts it for Claude Code.
-
-@AGENTS.md
-```
-
-Add Claude-specific content only when it really exists:
+Root adapter (and optional nested adapter `apps/web/CLAUDE.md` with the same
+one-line import where nested `AGENTS.md` exists):
 
 ```md
 @AGENTS.md
-
-## Claude-Specific Notes
-- [Only product-specific behavior here, e.g. skill or hook interactions.]
 ```
 
-## Review Finding Format
+## Review Findings & Change Ledger
 
 ```md
 Findings
-- High: `pnpm test` is listed, but `package.json` only defines `test:unit`.
-  Replace with `pnpm test:unit` and add the single-test command from Vitest.
-- Medium: "Be careful with migrations" is not actionable. Replace with the
-  migration command and ask-first boundary.
-- Low: The directory tree duplicates README content. Delete it or replace with
-  a link to `README.md`.
+- High: `pnpm test` is listed, but `package.json` defines `test:unit`. Replace
+  with `pnpm test:unit` and include the single-test command.
+- High: `apps/worker/AGENTS.md` exists on disk but is missing from root Task
+  Routing.
+- Medium: "Be careful with migrations" is vague. Replace with `alembic check`
+  and an Ask First boundary for applied migrations.
 
-Score: 74/100 (B)
-Main risk: commands and boundaries are useful, but stale command names and
-vague migration guidance will still cause mistakes.
+Change Ledger (Section/Global edit)
+- Removed: `docs/old-plan.md` pointer (file archived in commit `abc1234`).
+- Merged: 3 repeated "do not edit generated SDK" lines → Map row for
+  `packages/sdk/generated/`.
+- Moved: Playwright rules → `apps/web/AGENTS.md`.
+- Kept (needs confirmation): "Do not bump Node past 22.18" (no local evidence
+  proving obsolete).
 ```
