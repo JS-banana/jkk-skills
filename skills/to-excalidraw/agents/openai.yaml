@@ -1,0 +1,7 @@
+interface:
+  display_name: "To Excalidraw"
+  short_description: "Generate, validate, and offline-render Excalidraw architecture canvases without React"
+  default_prompt: "Use $to-excalidraw to generate a structured Excalidraw canvas and render an offline HTML viewer."
+
+policy:
+  allow_implicit_invocation: true

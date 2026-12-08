@@ -1,0 +1,6 @@
+This skill bundles the following third-party software:
+
+Rough.js 4.6.6
+Source: https://github.com/rough-stuff/rough
+License: MIT
+License text: roughjs-LICENSE.txt

@@ -1,0 +1,243 @@
+:root {
+  --bg-page: #f5f6f8;
+  --bg-bar: rgba(255, 255, 255, 0.92);
+  --border: #dfe3e8;
+  --text-main: #1f2328;
+  --text-muted: #59636e;
+  --accent: #1971c2;
+  --accent-bg: #e7f5ff;
+  --btn-hover: #f1f3f5;
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  --bar-h: 48px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--bar-h);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-bar);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  z-index: 20;
+  user-select: none;
+}
+
+.toolbar-left,
+.toolbar-center,
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.toolbar-left {
+  flex: 1 1 auto;
+}
+
+.doc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+
+.meta-badge {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: #eef1f4;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.toolbar button {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+}
+
+.toolbar button:hover {
+  background: var(--btn-hover);
+  border-color: #c8d0d8;
+}
+
+.toolbar button:active {
+  transform: translateY(0.5px);
+}
+
+.toolbar button.is-active {
+  background: var(--accent-bg);
+  border-color: #a5d8ff;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.zoom-readout {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.stage {
+  position: fixed;
+  top: var(--bar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  cursor: grab;
+  outline: none;
+  background-color: var(--bg-page);
+}
+
+.stage.is-panning {
+  cursor: grabbing;
+}
+
+.stage.show-grid {
+  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.24) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.canvas-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#scene {
+  display: block;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.excal-link {
+  cursor: pointer;
+}
+
+.excal-link:hover {
+  filter: drop-shadow(0 0 4px rgba(25, 113, 194, 0.35));
+}
+
+.hint-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  user-select: none;
+}
+
+.noscript-wrap {
+  padding: 20px;
+  overflow: auto;
+  height: 100%;
+}
+
+.noscript-wrap svg {
+  max-width: 100%;
+  height: auto;
+  background: #ffffff;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 780px) {
+  .meta-badge,
+  .hint-pill {
+    display: none;
+  }
+
+  .doc-title {
+    max-width: 140px;
+  }
+
+  .toolbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .toolbar button {
+    padding: 6px 7px;
+    font-size: 12px;
+  }
+}
+
+@media print {
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #ffffff;
+  }
+
+  .toolbar,
+  .hint-pill {
+    display: none !important;
+  }
+
+  .stage {
+    position: static;
+    overflow: visible;
+    background: #ffffff !important;
+  }
+
+  .canvas-layer {
+    position: static;
+    transform: none !important;
+  }
+
+  #scene {
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}
