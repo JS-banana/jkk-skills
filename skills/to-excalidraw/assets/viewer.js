@@ -265,22 +265,25 @@
     var rawRough = safeNum(e.roughness, 1);
     var isNonSolidStroke = e.strokeStyle === 'dashed' || e.strokeStyle === 'dotted';
     var isEdge = e.type === 'arrow' || e.type === 'line';
-    var isSmall = !isEdge && Math.min(safeNum(e.width, 0), safeNum(e.height, 0)) < 40;
+    var minDim = isEdge ? Infinity : Math.min(safeNum(e.width, 0), safeNum(e.height, 0));
+    var isTiny = !isEdge && minDim < 24;
+    var isSmall = !isEdge && minDim < 50;
 
     var effRough = 0;
     var effBowing = 0;
     var disableMulti = true;
 
     if (mode === 'original') {
-      // 原样模式：忠实遵循元素自身的 roughness（自生成画布形状=0/箭头=1，第三方画布按原意图呈现）
+      // 原样模式：对齐 Excalidraw 官方 adjustRoughness，小尺寸自动减抖防发毛，正常图形顺滑保留手绘温度
       var clamped = Math.min(Math.max(rawRough, 0), 2.5);
-      effRough = isSmall ? clamped * 0.35 : clamped;
+      effRough = isTiny ? clamped / 3 : isSmall ? clamped * 0.55 : clamped;
       effBowing = effRough > 0 ? Math.min(1, effRough) : 0;
       disableMulti = effRough === 0 || isNonSolidStroke || isSmall;
     } else if (mode === 'sketch') {
-      // 草图模式：强制经典 Excalidraw 手绘笔触；小元素与虚线仍关闭双描边防发毛
-      effRough = isSmall ? 0.35 : Math.max(rawRough, 1.0);
-      effBowing = isSmall ? 0.4 : 1.0;
+      // 草图模式：强制启用手绘笔触（适合给 roughness=0 的第三方图开启手绘风格）
+      var sketchBase = Math.max(rawRough, 1.0);
+      effRough = isTiny ? sketchBase / 3 : isSmall ? sketchBase * 0.55 : sketchBase;
+      effBowing = isTiny ? 0.3 : isSmall ? 0.5 : 1.0;
       disableMulti = isSmall || isNonSolidStroke;
     } else {
       // 规整模式：零抖动几何矢量
@@ -295,7 +298,8 @@
       strokeWidth: sw,
       roughness: effRough,
       bowing: effBowing,
-      preserveVertices: true,
+      maxRandomnessOffset: effRough > 0 ? Math.min(1.6, effRough * 1.6) : 0,
+      preserveVertices: effRough < 2,
       disableMultiStroke: disableMulti,
       disableMultiStrokeFill: mode === 'clean' || effRough === 0,
     };
@@ -350,6 +354,7 @@
       strokeWidth: sw,
       roughness: effRough,
       bowing: effRough > 0 ? 0.5 : 0,
+      maxRandomnessOffset: effRough > 0 ? Math.min(1.4, effRough * 1.4) : 0,
       preserveVertices: true,
       disableMultiStroke: isClean || effRough < 0.8,
     };
@@ -503,10 +508,25 @@
       }
     }
 
-    // 线上标签加浅色底块，避免线条穿字
+    // 线上标签加底块避免线条穿字，优先取下方容器底色自然融合
     if (e.containerId && byId[e.containerId]) {
       var cType = byId[e.containerId].type;
       if (cType === 'arrow' || cType === 'line') {
+        var pillFill = bgColor;
+        var lcx = x + w / 2;
+        var lcy = y + h / 2;
+        for (var bi = liveElements.length - 1; bi >= 0; bi--) {
+          var cand = liveElements[bi];
+          if (cand.id === e.containerId) continue;
+          if (cand.type !== 'rectangle' && cand.type !== 'ellipse' && cand.type !== 'diamond') continue;
+          var cbg = safeColor(cand.backgroundColor, 'transparent');
+          if (!cbg || cbg === 'transparent' || cbg === 'none') continue;
+          var cb = rawElementBounds(cand);
+          if (lcx >= cb.x0 && lcx <= cb.x1 && lcy >= cb.y0 && lcy <= cb.y1) {
+            pillFill = cbg;
+            break;
+          }
+        }
         g.appendChild(
           svgEl('rect', {
             x: (x - 5).toFixed(1),
@@ -514,8 +534,8 @@
             width: (w + 10).toFixed(1),
             height: (h + 4).toFixed(1),
             rx: 4,
-            fill: bgColor,
-            opacity: '0.94',
+            fill: pillFill,
+            opacity: '0.96',
           })
         );
       }
@@ -645,7 +665,11 @@
     );
 
     var rc = window.rough.svg(sceneEl);
-    var contentLayer = svgEl('g', { id: 'layer-content' });
+    var contentLayer = svgEl('g', {
+      id: 'layer-content',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    });
 
     // 找出绑定在线条上的标签，紧随其线条绘制；其余元素严格按数组 z-order 渲染
     var edgeLabels = Object.create(null);

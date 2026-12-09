@@ -85,15 +85,17 @@ class TestFlowLayoutAndConnect(unittest.TestCase):
 
     def test_card_surface_tiers_and_highlight(self):
         cv = excal.Canvas(seed=31)
-        clean_card = cv.card(40, 40, 260, None, 'blue', '白底卡', '深黑正文', highlight='边界提示')
-        tint_card = cv.card(340, 40, 260, None, 'orange', '强调卡', '关键枢纽', surface='tint')
+        tint_card = cv.card(40, 40, 260, None, 'orange', '默认浅彩卡', '关键要点', highlight='边界提示')
+        clean_card = cv.card(340, 40, 260, None, 'blue', '白底卡', '放在浅底大容器内', surface='clean')
         muted_card = cv.card(640, 40, 260, None, 'gray', '次要卡', '补充信息', surface='muted')
-        self.assertEqual(clean_card['backgroundColor'], '#ffffff')
-        self.assertEqual(clean_card['strokeWidth'], 1.5)
-        self.assertEqual(clean_card['roughness'], 0)
         self.assertEqual(tint_card['backgroundColor'], excal.PALETTE['orange'][1])
         self.assertEqual(tint_card['strokeWidth'], 2.0)
+        self.assertEqual(tint_card['roughness'], 1)
+        self.assertEqual(clean_card['backgroundColor'], '#ffffff')
+        self.assertEqual(clean_card['strokeWidth'], 2.0)
+        self.assertEqual(clean_card['roughness'], 1)
         self.assertEqual(muted_card['backgroundColor'], excal.SOFT_BG['gray'])
+        self.assertEqual(muted_card['strokeWidth'], 1.5)
         self.assertEqual(excal.check(excal.new_doc(cv.elements)), [])
 
 
@@ -150,8 +152,8 @@ class TestIncrementalEditingAndSnapshots(_IsolatedCacheTestCase):
     def test_open_commit_guards_group_dedup_style_inherit_and_find_node(self):
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, 'board.excalidraw')
-            # 原画布刻意用 roughness=1, font=2 模拟第三方风格
-            cv1 = excal.Canvas(seed=1, font=2, roughness=1)
+            # 原画布刻意用 roughness=0, font=2 模拟第三方规整风格
+            cv1 = excal.Canvas(seed=1, font=2, roughness=0)
             c1 = cv1.card(40, 40, 240, None, 'blue', '已有卡片', '原有说明')
             cv1.save(path)
 
@@ -171,7 +173,7 @@ class TestIncrementalEditingAndSnapshots(_IsolatedCacheTestCase):
             # Canvas.open 继承原画布主风格，禁止误调 save()，且即使复用 seed=1 也不得撞 groupIds
             inc = excal.Canvas.open(path, seed=1)
             self.assertEqual(inc.font, 2)
-            self.assertEqual(inc.roughness, 1)
+            self.assertEqual(inc.roughness, 0)
             with self.assertRaises(RuntimeError):
                 inc.save(path)
 
@@ -328,6 +330,7 @@ class TestHeadlessChromeSmoke(_IsolatedCacheTestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             dom = res.stdout
             self.assertIn('id="layer-content"', dom)
+            self.assertIn('stroke-linecap="round"', dom)
             self.assertIn('white-space:pre', dom)
             # preview 模式固定左上角 0,0，不被 500px 视口向右推移裁切（Chrome 会规范化 0.0px -> 0px）
             self.assertRegex(dom, r'id="canvas-layer"[^>]*style="[^"]*translate\(0(?:\.0)?px,\s*0(?:\.0)?px\)\s*scale\(1(?:\.0+)?\)')

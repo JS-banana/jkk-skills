@@ -557,7 +557,7 @@ class Canvas:
     - 增量编辑已有画布：cv = Canvas.open(path) ... cv.commit()
     """
 
-    def __init__(self, seed=None, font=5, roughness=0):
+    def __init__(self, seed=None, font=5, roughness=1):
         self.rng = random.Random(seed)
         self.font = font
         self.roughness = roughness
@@ -582,7 +582,7 @@ class Canvas:
             font = max(set(fonts), key=fonts.count) if fonts else 5
         if roughness is None:
             roughs = [e.get('roughness') for e in live if e.get('type') in _SHAPE_TYPES and e.get('roughness') is not None]
-            roughness = max(set(roughs), key=roughs.count) if roughs else 0
+            roughness = max(set(roughs), key=roughs.count) if roughs else 1
         cv = cls(seed=seed, font=font, roughness=roughness)
         cv._source_path = path
         cv._source_doc = doc
@@ -788,7 +788,7 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=1.5,
+        sw=2,
         group=None,
         rounded=True,
         link=None,
@@ -823,7 +823,7 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=1.5,
+        sw=2,
         group=None,
         link=None,
         stroke_style=None,
@@ -858,7 +858,7 @@ class Canvas:
         stroke=TEXT,
         bg='transparent',
         dashed=False,
-        sw=1.5,
+        sw=2,
         group=None,
         link=None,
         stroke_style=None,
@@ -1240,61 +1240,62 @@ class Canvas:
         dashed=False,
         auto_wrap=True,
         link=None,
-        surface='clean',
+        surface='tint',
         highlight=None,
         highlight_color='orange',
         sw=None,
     ):
         """三档视觉层级卡片（默认自动折行并整体编组；h=None 自动算高）：
-        - surface='clean'（默认）：纯白底 + 1.5px 语义细框 + 彩标题 + 深黑正文
-        - surface='tint'：浅彩底 + 2px 语义框，用于核心枢纽/结论强调或按类着色表头
+        - surface='tint'（默认）：浅彩底 + 2px 语义手绘框 + 彩标题 + 深黑正文，适合透明/白底分区内的独立卡片（要点卡、决策卡、图例呼应）
+        - surface='clean'：纯白底 + 2px 语义手绘框 + 彩标题 + 深黑正文，适合放在浅彩/浅灰大容器（SOFT_BG）内形成「浅底托白卡」明暗反差
         - surface='muted'：极浅色底（SOFT_BG[color]）+ 1.5px 细框，用于次要补充信息
-        - highlight：底部强调句（默认橙色，风险/底线请显式传 highlight_color='red'）
+        - highlight：底部强调句（全图克制用于 1–3 处真正红线/关键边界，避免每张卡混入杂色）
         """
         stroke, tint_bg = PALETTE[color] if isinstance(color, str) else color
-        if surface == 'clean':
+        if surface == 'tint':
+            bg = tint_bg
+            body_color = TEXT
+            border_w = 2.0 if sw is None else sw
+        elif surface == 'clean':
             bg = '#ffffff'
             body_color = TEXT
-            border_w = 1.5 if sw is None else sw
-        elif surface == 'tint':
-            bg = tint_bg
-            body_color = DARK
             border_w = 2.0 if sw is None else sw
         elif surface == 'muted':
             bg = SOFT_BG.get(color, '#f8f9fa') if isinstance(color, str) else '#f8f9fa'
             body_color = MUTED
             border_w = 1.5 if sw is None else sw
         else:
-            raise ValueError(f'未知 surface: {surface!r}（仅支持 clean / tint / muted）')
+            raise ValueError(f'未知 surface: {surface!r}（仅支持 tint / clean / muted）')
 
-        inner_w = max(w - 32, desc_fs * 4)
+        pad_x, pad_y = 18, 14
+        inner_w = max(w - pad_x * 2, desc_fs * 4)
         desc_text = wrap_text(desc, inner_w, desc_fs) if (desc and auto_wrap) else desc
         lean_text = wrap_text(lean, inner_w, desc_fs) if (lean and auto_wrap) else lean
         hi_text = wrap_text(highlight, inner_w, desc_fs) if (highlight and auto_wrap) else highlight
 
-        yy = y + 12 + title_fs * 1.25 + 7
+        yy = y + pad_y + title_fs * 1.25 + 8
         desc_h = measure(desc_text, desc_fs)[1] if desc_text else 0
         lean_h = measure(lean_text, desc_fs)[1] if lean_text else 0
         hi_h = measure(hi_text, desc_fs)[1] if hi_text else 0
         blocks = [bh for bh in (desc_h, lean_h, hi_h) if bh > 0]
         content_h = sum(blocks) + max(0, len(blocks) - 1) * 6
-        card_h = max(72, math.ceil((yy + content_h) - y + 14)) if h is None else h
+        card_h = max(76, math.ceil((yy + content_h) - y + 16)) if h is None else h
 
         g = self.group()
         r = self.rect(x, y, w, card_h, stroke=stroke, bg=bg, dashed=dashed, sw=border_w, group=g, link=link)
-        self.text(x + 16, y + 12, title, title_fs, stroke, group=g, link=link)
+        self.text(x + pad_x, y + pad_y, title, title_fs, stroke, group=g, link=link)
         cur_y = yy
         if desc_text:
-            self.text(x + 16, cur_y, desc_text, desc_fs, body_color, group=g)
+            self.text(x + pad_x, cur_y, desc_text, desc_fs, body_color, group=g)
             cur_y += desc_h + 6
         if lean_text:
-            self.text(x + 16, cur_y, lean_text, desc_fs, stroke, group=g)
+            self.text(x + pad_x, cur_y, lean_text, desc_fs, stroke, group=g)
             cur_y += lean_h + 6
         if hi_text:
             hi_col = PALETTE[highlight_color][0] if highlight_color in PALETTE else highlight_color
-            self.text(x + 16, cur_y, hi_text, desc_fs, hi_col, group=g)
+            self.text(x + pad_x, cur_y, hi_text, desc_fs, hi_col, group=g)
         if tag:
-            self.text(x + w - 16 - measure(tag, 13)[0], y + 15, tag, 13, stroke, group=g)
+            self.text(x + w - pad_x - measure(tag, 13)[0], y + pad_y + 3, tag, 13, stroke, group=g)
         return r
 
     def save(self, path, overwrite=False):

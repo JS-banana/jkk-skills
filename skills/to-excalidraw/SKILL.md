@@ -26,7 +26,7 @@ EXCAL="python3 -B $SKILL_DIR/scripts/excal.py"
 1. **先定内容和分区，再写脚本**：确定分区阅读顺序、颜色语义、每区回答的问题以及大体列宽；约定见 [版面约定](references/layout.md)。
 2. **用流式原语生成 `.excalidraw`**：复制 `examples/example_canvas.py` 到临时目录（不进目标项目源码）改写内容，优先使用 `Canvas` 高层原语：
    - **流式容器**：`with cv.zone_wrap(...) as z:`（自动包住子元素高度）、`cv.stack(...)`、`cv.row(...)`、`cv.grid(...)`
-   - **元素与卡片**：`card(..., h=None, surface='clean'|'tint'|'muted', highlight=..., auto_wrap=True, link=...)`（默认白底细框 + 深黑正文；普通场景以白底为主、浅彩底用于核心枢纽或按类着色表头）、`rect` / `ellipse` / `diamond` / `label`
+   - **元素与卡片**：`card(..., h=None, surface='tint'|'clean'|'muted', highlight=..., auto_wrap=True, link=...)`（默认浅彩底 + 2px 手绘框 + 深黑正文，适合透明/白底分区；放在 `SOFT_BG` 浅底大容器内时用 `surface='clean'` 形成明暗反差）、`rect` / `ellipse` / `diamond` / `label`（图形与箭头统一 `roughness=1, sw=2`）
    - **智能连线**：`connect(a, b, label=..., route='auto')`（自动算 4px 边缘锚点、按对端几何顺序错开多连线端口与折弯点、自动解析卡片文字到外层图形）
    - 新建画布用 `cv.save(out)`（自动记录交付快照至 `~/.cache/excalidraw/`；用户未修改时重跑脚本先备份再覆盖，用户改过后会拦截）；修改已有画布用 `Canvas.open(out)` + `cv.commit()` 或 `patch`。
 3. **机械体检 + 真实产物目检**：
