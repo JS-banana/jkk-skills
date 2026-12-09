@@ -976,12 +976,16 @@ class Canvas:
         if horiz_a and horiz_b:
             if abs(y1 - y2) < 2:
                 return [(x1, y1), (x2, y2)]
-            mx = (x1 + x2) / 2 + elbow_shift
+            max_shift = max(0.0, abs(x2 - x1) / 2 - 16.0)
+            clamped = max(-max_shift, min(max_shift, elbow_shift))
+            mx = (x1 + x2) / 2 + clamped
             return [(x1, y1), (mx, y1), (mx, y2), (x2, y2)]
         if (not horiz_a) and (not horiz_b):
             if abs(x1 - x2) < 2:
                 return [(x1, y1), (x2, y2)]
-            my = (y1 + y2) / 2 + elbow_shift
+            max_shift = max(0.0, abs(y2 - y1) / 2 - 16.0)
+            clamped = max(-max_shift, min(max_shift, elbow_shift))
+            my = (y1 + y2) / 2 + clamped
             return [(x1, y1), (x1, my), (x2, my), (x2, y2)]
         if horiz_a and not horiz_b:
             return [(x1, y1), (x2, y1), (x2, y2)]
