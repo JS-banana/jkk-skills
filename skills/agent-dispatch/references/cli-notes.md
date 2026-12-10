@@ -1,74 +1,82 @@
 # 各 CLI 调用要点（实测记录）
 
-实测环境：macOS zsh，`codex-cli 0.173.0`、`agy 1.5.23`、`pi 1.7.0`、`claude 2.1.333`（2026-12-04）。
-CLI 升级后先用 `--help` 复核本页。
+实测环境：macOS zsh，`codex-cli 0.174.0`、`agy 1.5.27`、`pi 1.9.0`、`claude 2.1.337`（2026-12-10）。
+CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手动做；本页用于手动调用、排错和接入新 Agent。
 
-## 通用规则
+## 通用
 
-- **提示词作为参数传入时，stdin 必须接 `/dev/null`**。Codex 的 help 原文："If stdin is piped and a prompt is also provided, stdin is appended as a `<stdin>` block"；实战中 Codex / pi 因此空等了 4 小时。
-- **完成以进程退出为准**。agy 边生成边写输出文件，文件非空不代表完成。
-- zsh 里 `codex`、`agy` 可能被函数或 alias 包装，脚本里用 `command codex` / `command agy` 直接调二进制。
-- 错误关键字：`usage limit`（pi Plus 额度，约 2～3 小时恢复）、`not supported when using Codex with a ChatGPT account`（账号无此模型）。
+- **提示词作为参数传入时，stdin 必须接 `/dev/null`**：Codex / pi 会把管道里的 stdin 追加进提示词，曾因此空等 4 小时。
+- **完成以进程退出为准**：agy 边生成边写，输出文件非空不代表完成。
+- zsh 里 `codex`、`agy` 可能被函数或 alias 包装，脚本里用 `command codex` / `command agy`。
+- **续接按工作目录找会话**（pi、claude 尤其如此）：续接时在同一目录运行。
+- 各家 CLI 跑工具命令时常另开进程组，所以停止要沿父子关系停整棵进程树（脚本已处理）。
+- 错误关键字：`usage limit`（pi 的 Plus 额度，约 2～3 小时恢复）、`not supported when using Codex with a ChatGPT account`（账号无此模型或订阅到期）。
+- 不指定模型时的默认（2026-12-10）：codex 读 `~/.codex/config.toml`，当前是 `gpt-6.2-sol` + `ultra`、沙盒 `danger-full-access`；
+  pi `openai-codex/gpt-6.2-sol` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以派活时显式传。
 
-## 把派活单 / 文档交给 Agent 的方式
+## 接入新 Agent
 
-| 方式 | codex | pi | claude | agy |
-| :-- | :-- | :-- | :-- | :-- |
-| stdin 传整份 | `exec ... - < wo.md` ✅ | `-p < wo.md` ✅ | `-p < wo.md` ✅ | ❌ `-p` 必须带参数（不带直接 exit 2） |
-| 参数传整份 | `"$(cat wo.md)" < /dev/null` ✅ | `"$(cat wo.md)" < /dev/null` ✅ | ✅ | `-p "$(cat wo.md)" < /dev/null` ✅ |
-| 文件引用 | — | `@wo.md` ✅，可再跟一句话：`@wo.md "照做"` | — | — |
-| 短提示 + 路径，让它自己读 | 路径须在 `-C` 或 `--add-dir` 下 | ✅ | 可加 `--add-dir` | 可加 `--add-dir` |
-| 追加系统提示词（长期约束） | — | `--append-system-prompt <文本或文件>` | `--append-system-prompt-file` | — |
+回答下面 6 个问题，在 `run-agent.sh` 的 `case` 里加一个分支（并把名字加进开头的 Agent 校验），再冒烟两轮：
+第一轮"只回复一个词"，第二轮 `--continue` 问"你上一轮回复的是什么"。
 
-推荐：派活单整份从 stdin 传入（脚本即如此；agy 只能走参数）。argv 在 `ps` 里对本机其他进程可见，stdin 不会，也没有长度上限。
-单内"先读"列出规范和代码的路径，由 Agent 自己读。
+1. 提示词怎么进：stdin、参数还是文件？参数传入时 stdin 接 `/dev/null`。
+2. 模型和档位怎么指定；列可用模型的命令。
+3. 最终答复从哪取：输出文件、stdout，还是 JSON 字段。
+4. 会话 ID 怎么拿到或预先指定；怎么续接。
+5. 非交互下怎么给权限：只读、可写、能否联网；有没有系统沙盒。
+6. 怎么关掉它自己的扩展和技能（防止转派、避开用户扩展）。
 
 ## Codex
 
 ```bash
-command codex exec -m gpt-6.2-sol -c 'model_reasoning_effort="xhigh"' --skip-git-repo-check \
-  -C <worktree> -o <out>.result.md - < wo.md > <out>.log 2>&1
+cd <工作目录> && command codex exec -m gpt-6.2-sol -c 'model_reasoning_effort="xhigh"' --skip-git-repo-check \
+  -o <out>.result.md - < wo.md > <out>.log 2>&1
+cd <同一目录> && command codex exec resume <session_id> -m gpt-6.2-sol -c 'model_reasoning_effort="xhigh"' \
+  --skip-git-repo-check -o <out>.result.md - < rework.md > <out>.log 2>&1
 ```
 
-- `-o` 只写最终答复；`--json` 输出事件流；`-i <图片>` 附图。
-- 沙盒：默认沿用 config（曾见 `sandbox: danger-full-access`）；收紧用 `--sandbox workspace-write`，额外可写目录 `--add-dir`。
-- 返工续接：`command codex exec resume <thread_id> - < rework.md`（thread_id 在日志开头）。
-- 账号：`codex login status`；当前账号可用的模型看 `~/.codex/models_cache.json`。订阅到期时请求 sol 会报 `not supported when using Codex with a ChatGPT account`，改走 pi。terra 在 ChatGPT 账号的 Codex 上不可用，走 pi。
+- 档位：`low|medium|high|xhigh|max|ultra`；各模型支持的档位和账号可用模型看 `~/.codex/models_cache.json`。不用 `gpt-6.1-luna`。
+- 日志开头有 `session id:`、`model:`、`reasoning effort:`（实际生效的值），结尾有 `tokens used`；`-o` 只写最终答复；`--json` 输出事件流；`-i <图片>` 附图。
+- 沙盒：默认沿用 config。收紧用 `--sandbox workspace-write`，额外可写目录 `--add-dir`，联网 `-c sandbox_workspace_write.network_access=true`。
+  **`exec resume` 不接受 `-C`、`--sandbox`、`--add-dir`**：工作目录靠 cd，沙盒设置改用 `-c sandbox_mode="..."` 等。
+- workspace-write 下装依赖、跑要联网的验证常失败（shenfo-atlas 曾额外加 `--add-dir ~/Library/pnpm --add-dir ~/Library/Caches`）；失败时由主控在沙盒外重跑。
+- 账号：`codex login status`。订阅到期时报 `not supported when using Codex with a ChatGPT account`，改走 pi。
 
 ## pi
 
 ```bash
-pi -p --no-session --no-extensions --no-skills \
+cd <工作目录> && pi -p --session-id <id> --no-extensions --no-skills \
   --model openai-codex/gpt-6.2-sol --thinking high < wo.md > <out>.result.md 2> <out>.log
 ```
 
 - 档位：`off|minimal|low|medium|high|xhigh|max`；模型列表 `pi --list-models codex`。
-- 输入：参数、stdin、`@文件` 都可用（2026-12-04 实测）。stdin 是管道又给了参数时，pi 会把 stdin 内容一并读入，所以参数传入时同样要 `< /dev/null`。
-- 测试 CLI 机制本身（不是测模型）时，可用不占 ChatGPT 额度的模型，如 `zai-coding-cn/glm-5.3-flash`。
-- `--no-extensions --no-skills`：避开用户扩展，也防止它再转派。纯问答再加 `--no-tools --no-context-files`。
-- 返工续接：把 `--no-session` 换成 `--session-id <固定 id>`，在**同一目录**再跑（脚本检测到 `--session*` 会自动去掉 `--no-session`）。
-- pi 没有系统沙盒：派活单必须写明不得写工作区以外、不推送、不碰 CLI 配置、不全局安装。
+- `--session-id <id>`：当前目录有这个会话就续接，没有就新建，所以脚本首轮就分配。不要会话用 `--no-session`。
+- `--no-extensions --no-skills`：避开用户扩展，也防止它转派。纯问答再加 `--no-tools --no-context-files`。
+- 测 CLI 机制本身（不是测模型）时，用不占 ChatGPT 额度的 `zai-coding-cn/glm-5.3-flash`。
+- pi 没有系统沙盒：派活单必须写明不写工作区以外、不推送、不碰 CLI 配置、不全局安装。
 
 ## agy（Antigravity）
 
 ```bash
-cd <隔离目录> && command agy --dangerously-skip-permissions --model gemini-4-neon-high \
-  -p "$(cat wo.md)" < /dev/null > <out>.result.md 2> <out>.log
+cd <工作目录> && command agy --dangerously-skip-permissions --model gemini-4-neon-high --output-format json \
+  -p "$(cat wo.md)" < /dev/null > <out>.json 2> <out>.log
+# 续接：加 --conversation <conversation_id>
 ```
 
-- 模型名自带档位：`gemini-4-neon-{low,medium,high,xhigh}`、`gemini-4-carbon-{low,medium,high}`；列表 `command agy models`。
-- 派活单只能作为 `-p` 的参数传入（在 `ps` 中可见），不要放密钥。
-- 当前目录就是它的工作区；额外目录 `--add-dir`。结构化输出：`--output-format json`、`--json-schema <schema 或文件>`；超时 `--print-timeout`。
-- **不要用 `--mode plan`**：只出计划并等待确认，非交互下会卡住。
-- 盲评 / 独立咨询：材料复制到新空目录，单里写"只读本目录的 pack.md，不读其他文件，不联网"；只给中立事实，不给调用方的结论；调用方先封存自己的草案再看结果。
+- 模型名自带档位：`gemini-4-neon-{low,medium,high,xhigh}`、`gemini-4-carbon-{low,medium,high}`、`gemini-4-hydrogen-*`；列表 `command agy models`。不带档位的模型才用 `--effort`。
+- JSON 里 `response` 是答复、`conversation_id` 是会话 ID（脚本会拆成 `.result.md` 和 `.session`）。
+- 派活单只能作为 `-p` 的参数传入（在 `ps` 中可见），不放密钥。
+- 当前目录就是它的工作区；额外目录 `--add-dir`；超时 `--print-timeout`。
+- **不要用 `--mode plan`**：只出计划并等确认，非交互下会卡住。
+- agy 自带的 `claude-opus-5-5-*` 最高只有 high；要 Opus xhigh 走 `claude -p`。
 
 ## claude（Claude Code）
 
 ```bash
-claude -p --model opus --effort xhigh < wo.md > <out>.result.md 2> <out>.log
+cd <工作目录> && claude -p --model opus --effort xhigh --session-id <uuid> < wo.md > <out>.result.md 2> <out>.log
+# 续接：把 --session-id <uuid> 换成 --resume <uuid>
 ```
 
-- 档位：`low|medium|high|xhigh|max`。`-p` 下需要授权的工具会被拒；只读方案 / 审查用默认即可，
-  要它改文件加 `--permission-mode acceptEdits`（或明确授权下的 `--dangerously-skip-permissions`），额外目录 `--add-dir`。
-- `--output-format json` 可拿到 session_id，返工用 `--resume <session_id>`。
-- 在 Claude Code 里要的只是一个 Claude 子任务时，优先用内置的子代理，不必起 `claude -p`。
+- 档位：`low|medium|high|xhigh|max`。`--session-id` 须是 UUID，脚本用 `uuidgen` 生成。
+- `-p` 下需要授权的工具会被拒：只读的方案和审查用默认即可；要它改文件加 `--permission-mode acceptEdits`（或在用户明确授权下用 `--dangerously-skip-permissions`）；工作目录外的材料用 `--add-dir`。
+- 在 Claude Code 里只要一个 Claude 子任务时，用内置子代理，不必起 `claude -p`。

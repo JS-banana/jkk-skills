@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Dispatch"
+  short_description: "Hand dev, review and planning work to other local agent CLIs and verify the result"
+  default_prompt: "Use $agent-dispatch to hand this task to another local agent CLI, then verify what comes back."
