@@ -10,6 +10,7 @@ CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手
 - zsh 里 `codex`、`agy` 可能被函数或 alias 包装，脚本里用 `command codex` / `command agy`。
 - **续接按工作目录找会话**（pi、claude 尤其如此）：续接时在同一目录运行。
 - 各家 CLI 跑工具命令时常另开进程组，所以停止要沿父子关系停整棵进程树（脚本已处理）。
+- 会话和输出格式参数（`--session-id`、`--resume`、`--conversation`、`--json`、`--output-format` 等）由脚本管理，透传会被拒绝。
 - 错误关键字：`usage limit`（pi 的 Plus 额度，约 2～3 小时恢复）、`not supported when using Codex with a ChatGPT account`（账号无此模型或订阅到期）。
 - 不指定模型时的默认（2026-12-10）：codex 读 `~/.codex/config.toml`，当前是 `gpt-6.2-sol` + `ultra`、沙盒 `danger-full-access`；
   pi `openai-codex/gpt-6.2-sol` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以派活时显式传。
@@ -26,6 +27,8 @@ CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手
 5. 非交互下怎么给权限：只读、可写、能否联网；有没有系统沙盒。
 6. 怎么关掉它自己的扩展和技能（防止转派、避开用户扩展）。
 
+改脚本时：变量后面紧跟中文要写成 `${var}`。macOS 的 bash 会把中文的字节当成变量名的一部分，`set -u` 下直接报错退出。
+
 ## Codex
 
 ```bash
@@ -36,7 +39,7 @@ cd <同一目录> && command codex exec resume <session_id> -m gpt-6.2-sol -c 'm
 ```
 
 - 档位：`low|medium|high|xhigh|max|ultra`；各模型支持的档位和账号可用模型看 `~/.codex/models_cache.json`。不用 `gpt-6.1-luna`。
-- 日志开头有 `session id:`、`model:`、`reasoning effort:`（实际生效的值），结尾有 `tokens used`；`-o` 只写最终答复；`--json` 输出事件流；`-i <图片>` 附图。
+- 日志开头有 `session id:`、`model:`、`reasoning effort:`（实际生效的值），结尾有 `tokens used`；`-o` 只写最终答复；`-i <图片>` 附图。不要用 `--json`：日志变成事件流，脚本取不到会话 ID。
 - 沙盒：默认沿用 config。收紧用 `--sandbox workspace-write`，额外可写目录 `--add-dir`，联网 `-c sandbox_workspace_write.network_access=true`。
   **`exec resume` 不接受 `-C`、`--sandbox`、`--add-dir`**：工作目录靠 cd，沙盒设置改用 `-c sandbox_mode="..."` 等。
 - workspace-write 下装依赖、跑要联网的验证常失败（shenfo-atlas 曾额外加 `--add-dir ~/Library/pnpm --add-dir ~/Library/Caches`）；失败时由主控在沙盒外重跑。
@@ -50,7 +53,8 @@ cd <工作目录> && pi -p --session-id <id> --no-extensions --no-skills \
 ```
 
 - 档位：`off|minimal|low|medium|high|xhigh|max`；模型列表 `pi --list-models codex`。
-- `--session-id <id>`：当前目录有这个会话就续接，没有就新建，所以脚本首轮就分配。不要会话用 `--no-session`。
+- `--session-id <id>`：当前目录有这个会话就续接，没有就新建，所以脚本首轮就分配（只接受 ASCII，脚本用 UUID）。
+  续接时找不到会话，日志里会有 `No project session found`，脚本会提示这一轮其实是新会话。
 - `--no-extensions --no-skills`：避开用户扩展，也防止它转派。纯问答再加 `--no-tools --no-context-files`。
 - 测 CLI 机制本身（不是测模型）时，用不占 ChatGPT 额度的 `zai-coding-cn/glm-5.3-flash`。
 - pi 没有系统沙盒：派活单必须写明不写工作区以外、不推送、不碰 CLI 配置、不全局安装。
