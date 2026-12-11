@@ -45,4 +45,4 @@ Copilot 等均可使用。
 | [to-illustration](skills/to-illustration/) | 模型 | 将文章或概念设计成构图统一、角色一致的铅笔编辑插图、手写批注图与简单解释图 |
 | [write-agent-context](skills/write-agent-context/) | 模型 | 创建、演进维护与审查 AGENTS.md/CLAUDE.md 等 agent 上下文文件，并整合多工具规则 |
 | [write-readme](skills/write-readme/) | 模型 | 围绕读者优化 README：内容取舍、真实展示、阅读排版与事实核验 |
-| [agent-dispatch](skills/agent-dispatch/) | 模型 | 把开发、审查、独立出方案交给本机其他 Agent CLI（Codex、pi、agy、Claude Code），隔离执行、续接返工并核验结果 |
+| [agent-dispatch](skills/agent-dispatch/) | 仅用户 | 把开发、审查、独立出方案交给本机其他 Agent CLI（Codex、pi、agy、Claude Code），隔离执行、续接返工并核验结果 |

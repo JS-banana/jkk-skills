@@ -13,7 +13,18 @@ CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手
 - 会话和输出格式参数（`--session-id`、`--resume`、`--conversation`、`--json`、`--output-format` 等）由脚本管理，透传会被拒绝。
 - 错误关键字：`usage limit`（pi 的 Plus 额度，约 2～3 小时恢复）、`not supported when using Codex with a ChatGPT account`（账号无此模型或订阅到期）。
 - 不指定模型时的默认（2026-12-10）：codex 读 `~/.codex/config.toml`，当前是 `gpt-6.2-sol` + `ultra`、沙盒 `danger-full-access`；
-  pi `openai-codex/gpt-6.2-sol` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以派活时显式传。
+  pi `openai-codex/gpt-6.2-sol` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以脚本要求显式传模型和档位。
+
+## 冒烟
+
+排查一条路线（登录、额度、模型名、参数）时跑，不必每次派活前都跑：真实派活遇到这类错误同样会很快失败。
+用每次新建的临时目录，不要用 `/tmp` 本身：脚本会把运行期间工作目录里写过的文件都报出来。
+
+```bash
+d=$(mktemp -d) && printf '只回复：ok\n' > "$d/smoke.md" && scripts/run-agent.sh <agent> "$d" "$d/smoke.md" <模型> low
+```
+
+测脚本或 CLI 机制本身（不是测模型）时，pi 用不占 ChatGPT 额度的 `zai-coding-cn/glm-5.3-flash`。
 
 ## 接入新 Agent
 
@@ -26,8 +37,6 @@ CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手
 4. 会话 ID 怎么拿到或预先指定；怎么续接。
 5. 非交互下怎么给权限：只读、可写、能否联网；有没有系统沙盒。
 6. 怎么关掉它自己的扩展和技能（防止转派、避开用户扩展）。
-
-改脚本时：变量后面紧跟中文要写成 `${var}`。macOS 的 bash 会把中文的字节当成变量名的一部分，`set -u` 下直接报错退出。
 
 ## Codex
 
@@ -56,7 +65,6 @@ cd <工作目录> && pi -p --session-id <id> --no-extensions --no-skills \
 - `--session-id <id>`：当前目录有这个会话就续接，没有就新建，所以脚本首轮就分配（只接受 ASCII，脚本用 UUID）。
   续接时找不到会话，日志里会有 `No project session found`，脚本会提示这一轮其实是新会话。
 - `--no-extensions --no-skills`：避开用户扩展，也防止它转派。纯问答再加 `--no-tools --no-context-files`。
-- 测 CLI 机制本身（不是测模型）时，用不占 ChatGPT 额度的 `zai-coding-cn/glm-5.3-flash`。
 - pi 没有系统沙盒：派活单必须写明不写工作区以外、不推送、不碰 CLI 配置、不全局安装。
 
 ## agy（Antigravity）
