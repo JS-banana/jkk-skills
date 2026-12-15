@@ -49,3 +49,6 @@ Copilot 等均可使用。
 | [write-agent-context](skills/write-agent-context/) | 模型 | 创建、演进维护与审查 AGENTS.md/CLAUDE.md 等 agent 上下文文件，并整合多工具规则 |
 | [write-readme](skills/write-readme/) | 模型 | 围绕读者优化 README：内容取舍、真实展示、阅读排版与事实核验 |
 | [agent-dispatch](skills/agent-dispatch/) | 模型 | 把开发、审查、独立出方案交给你点名的本机 Agent CLI（Codex、pi、agy、Claude Code），隔离执行、续接返工，核验后把结论带回对话 |
+| [handoff](skills/handoff/) | 模型 | 会话交接：按现场整体重写交接文件，给新会话一段可直接粘贴的开场词；接手时先核对现场再继续 |
+| [wrap-up](skills/wrap-up/) | 仅用户 | 收尾：分范围提交、按授权合入、同步本地、清理分支与 worktree，并核对 CI 和发版真的产出 |
+| [checkup](skills/checkup/) | 仅用户 | 项目体检：以 owner 视角只读审视定位、架构、交互、工程基线、维护性与文档，给出最值得先做的一项 |

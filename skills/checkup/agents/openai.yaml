@@ -1,0 +1,7 @@
+interface:
+  display_name: "Checkup"
+  short_description: "Read-only owner-view project checkup with prioritized, evidence-backed findings"
+  default_prompt: "Use $checkup to review this project as its owner and tell me the one thing worth doing first."
+
+policy:
+  allow_implicit_invocation: false

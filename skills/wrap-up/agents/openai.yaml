@@ -1,0 +1,7 @@
+interface:
+  display_name: "Wrap Up"
+  short_description: "Commit, merge, clean up, and confirm CI and the release for finished work"
+  default_prompt: "Use $wrap-up to commit by scope, merge as allowed, clean up, confirm CI and the release, and report."
+
+policy:
+  allow_implicit_invocation: false

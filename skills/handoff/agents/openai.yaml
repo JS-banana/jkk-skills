@@ -1,0 +1,7 @@
+interface:
+  display_name: "Handoff"
+  short_description: "Write a handoff file a fresh session can resume from, or take over from one"
+  default_prompt: "Use $handoff to rewrite the handoff file from the live state and give me a short opening prompt for the next session."
+
+policy:
+  allow_implicit_invocation: true
