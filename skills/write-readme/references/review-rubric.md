@@ -18,7 +18,9 @@ they are not a required section list or a default numerical scorecard.
   consolidated; detailed instructions live where they belong rather than
   crowding the entrance.
 - Changes preserve accepted content and layout where the user wanted them kept.
-  Referenced guides and language variants remain consistent.
+  Referenced guides and language variants remain consistent. On a public
+  repository, the About description and topics agree with the opening (see
+  [Repository Facade](presentation.md#repository-facade)).
 
 ## Reading and Presentation
 

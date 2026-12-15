@@ -115,6 +115,28 @@ badge scope notes, and links aligned; write naturally in each language rather
 than forcing identical sentence structures. When a translated README links to a
 product, live site, or documentation that only exists in another language, note
 that language expectation near the link. Report any translation left stale by
-the change; if the README opening materially drifts from the repository's About
-description, note the mismatch in delivery rather than editing remote settings
-without authorization.
+the change.
+
+## Repository Facade
+
+On a public repository, visitors meet the README together with the About
+description, website link, topics, and published media. When the work changes
+the project's entrance, or the user asks about these settings, check them as
+one surface:
+
+- The About description says what the README opening says, in a sentence or
+  two. When the README has language versions, the description can carry the
+  same languages, leading with the default README's language.
+- Topics name what people would search for: the problem, platform, and main
+  technologies. Drop vague or inaccurate ones.
+- The website field points to the live entry when one exists.
+- Screenshots and demos look like the released product: no debug panels, dev
+  badges, or test and personal data. Neither the media nor the README exposes
+  internal admin paths or staging URLs.
+
+Read the current values with
+`gh repo view --json description,homepageUrl,repositoryTopics`. Changing them
+with `gh repo edit` (`--description`, `--homepage`, `--add-topic`,
+`--remove-topic`) edits public remote settings: unless the user asked for that
+change, list the proposed values in the delivery for confirmation instead of
+applying them.

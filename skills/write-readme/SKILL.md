@@ -2,10 +2,11 @@
 name: write-readme
 description: >
   Create, review, rewrite, or polish a project's README, including product
-  introductions, real interface demos, and bilingual READMEs. Use for requests
-  such as "帮我写 README", "优化 README", or "make the README clearer".
-  Not for general documentation generation or agent instructions such as
-  AGENTS.md and CLAUDE.md.
+  introductions, real interface demos, and bilingual READMEs, and keep a public
+  repository's About description and topics consistent with it. Use for
+  requests such as "帮我写 README", "优化 README", "完善仓库的 About 和 topics",
+  or "make the README clearer". Not for general documentation generation or
+  agent instructions such as AGENTS.md and CLAUDE.md.
 license: MIT
 ---
 
@@ -25,8 +26,9 @@ skill's invocation alone.
 
 - For a new README, a rewrite, or structural feedback, read
   [Writing method](references/method.md).
-- For layout, screenshots, demos, rendering previews, or bilingual work, also
-  read [Presentation](references/presentation.md).
+- For layout, screenshots, demos, rendering previews, bilingual work, or a
+  public repository's About description and topics, also read
+  [Presentation](references/presentation.md).
 - Before delivering a substantial change or audit, read
   [Review checks](references/review-rubric.md).
 - Read [Badge rules](references/badges.md) only when badges are relevant.
@@ -60,8 +62,9 @@ skill's invocation alone.
    helpful. Choose sections around reader questions, not a template checklist.
 5. **Verify the result.** Check facts and references, run the static helper
    for checks it covers, and inspect the rendered page when presentation
-   changed. Report consequential validation gaps honestly without implying full
-   acceptance.
+   changed. On a public repository whose opening changed, also compare it with
+   the About description and topics. Report consequential validation gaps
+   honestly without implying full acceptance.
 6. **Integrate feedback.** Reassess the affected composition when feedback is
    about density, repetition, or hierarchy. Preserve accepted areas and remove
    superseded fixes instead of accumulating patches.
