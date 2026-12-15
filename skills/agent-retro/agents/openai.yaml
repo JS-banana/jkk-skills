@@ -1,0 +1,7 @@
+interface:
+  display_name: "Agent Retro"
+  short_description: "Periodic retro on your own agent history: what you keep repeating and where each lesson belongs"
+  default_prompt: "Use $agent-retro to review what I typed to my agents since the last retro, check last round's changes, and tell me where each lesson belongs."
+
+policy:
+  allow_implicit_invocation: false

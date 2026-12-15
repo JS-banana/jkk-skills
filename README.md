@@ -36,7 +36,6 @@ Copilot 等均可使用。
 | [learn-project](skills/learn-project/) | 仅用户 | 理解陌生项目：建立整体认识、按需深入核心实现，以自有交互阅读页串联总览、功能流程、实现原理与源码依据 |
 | [deep-learn](skills/deep-learn/) | 仅用户 | 深度研究：多路线独立探索、一手证据与对抗验证，产出可迁移的知识模型 |
 | [deep-analysis](skills/deep-analysis/) | 模型 | 有边界的证据分析：默认检索、可选横纵镜头，并给出带限制的暂定判断 |
-| [deep-memory](skills/deep-memory/) | 仅用户 | 记忆巩固：扫描各项目会话记录与 memory，报告先行地沉淀、合并、清理长期记忆 |
 | [find-bounty](skills/find-bounty/) | 仅用户 | 发现、筛选、提醒并记录 AI/编程活动机会 |
 | [find-gap](skills/find-gap/) | 仅用户 | 采集、筛选、验证真实用户需求信号，并准备飞书多维表格记录 |
 | [give-name](skills/give-name/) | 模型 | 为公司、品牌、项目、仓库、网站、社区等创作、比较并验证有品味的名称 |
@@ -52,3 +51,4 @@ Copilot 等均可使用。
 | [handoff](skills/handoff/) | 模型 | 会话交接：按现场整体重写交接文件，给新会话一段可直接粘贴的开场词；接手时先核对现场再继续 |
 | [wrap-up](skills/wrap-up/) | 仅用户 | 收尾：分范围提交、按授权合入、同步本地、清理分支与 worktree，并核对 CI 和发版真的产出 |
 | [checkup](skills/checkup/) | 仅用户 | 项目体检：以 owner 视角只读审视定位、架构、交互、工程基线、维护性与文档，给出最值得先做的一项 |
+| [agent-retro](skills/agent-retro/) | 仅用户 | Agent 使用复盘：增量抽取你在 Claude Code、Codex、agy、pi 里亲手输入的内容，核对上轮改动的效果，找出新的重复要求，给出该进全局规则、项目规则、技能还是不沉淀；私有账本记录进度，分析过的不重读 |
