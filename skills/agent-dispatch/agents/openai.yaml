@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $agent-dispatch to hand this task to another local agent CLI, then verify what comes back."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

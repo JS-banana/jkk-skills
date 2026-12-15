@@ -1,6 +1,7 @@
 # 各 CLI 调用要点（实测记录）
 
 实测环境：macOS zsh，`codex-cli 0.174.0`、`agy 1.5.27`、`pi 1.9.0`、`claude 2.1.337`（2026-12-10）。
+2026-12-15 用 `--help` 复核到 `codex-cli 0.177.4`、`agy 1.5.31`、`pi 1.10.0`、`claude 2.1.346`，脚本用到的参数都还在。
 CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手动做；本页用于手动调用、排错和接入新 Agent。
 
 ## 通用
@@ -12,8 +13,8 @@ CLI 升级后先用 `--help` 复核本页。`run-agent.sh` 已处理的不用手
 - 各家 CLI 跑工具命令时常另开进程组，所以停止要沿父子关系停整棵进程树（脚本已处理）。
 - 会话和输出格式参数（`--session-id`、`--resume`、`--conversation`、`--json`、`--output-format` 等）由脚本管理，透传会被拒绝。
 - 错误关键字：`usage limit`（pi 的 Plus 额度，约 2～3 小时恢复）、`not supported when using Codex with a ChatGPT account`（账号无此模型或订阅到期）。
-- 不指定模型时的默认（2026-12-10）：codex 读 `~/.codex/config.toml`，当前是 `gpt-6.2-sol` + `ultra`、沙盒 `danger-full-access`；
-  pi `openai-codex/gpt-6.2-sol` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以脚本要求显式传模型和档位。
+- 不指定模型时的默认（2026-12-15）：codex 读 `~/.codex/config.toml`，当前是 `gpt-6.3-astra` + `xhigh`、沙盒 `danger-full-access`；
+  pi `openai-codex/gpt-6.3-astra` + high；claude `opus` + high；agy 由模型名决定。都偏顶档，所以脚本要求显式传模型和档位。
 
 ## 冒烟
 
@@ -47,7 +48,7 @@ cd <同一目录> && command codex exec resume <session_id> -m gpt-6.2-sol -c 'm
   --skip-git-repo-check -o <out>.result.md - < rework.md > <out>.log 2>&1
 ```
 
-- 档位：`low|medium|high|xhigh|max|ultra`；各模型支持的档位和账号可用模型看 `~/.codex/models_cache.json`。不用 `gpt-6.1-luna`。
+- 档位：`low|medium|high|xhigh|max|ultra`；各模型支持的档位和账号可用模型看 `~/.codex/models_cache.json`。
 - 日志开头有 `session id:`、`model:`、`reasoning effort:`（实际生效的值），结尾有 `tokens used`；`-o` 只写最终答复；`-i <图片>` 附图。不要用 `--json`：日志变成事件流，脚本取不到会话 ID。
 - 沙盒：默认沿用 config。收紧用 `--sandbox workspace-write`，额外可写目录 `--add-dir`，联网 `-c sandbox_workspace_write.network_access=true`。
   **`exec resume` 不接受 `-C`、`--sandbox`、`--add-dir`**：工作目录靠 cd，沙盒设置改用 `-c sandbox_mode="..."` 等。
@@ -89,6 +90,5 @@ cd <工作目录> && claude -p --model opus --effort xhigh --session-id <uuid> <
 # 续接：把 --session-id <uuid> 换成 --resume <uuid>
 ```
 
-- 档位：`low|medium|high|xhigh|max`。`--session-id` 须是 UUID，脚本用 `uuidgen` 生成。
+- 模型用别名（`opus`、`sonnet`）就指向最新版，不用跟版本号。档位：`low|medium|high|xhigh|max`。`--session-id` 须是 UUID，脚本用 `uuidgen` 生成。
 - `-p` 下需要授权的工具会被拒：只读的方案和审查用默认即可；要它改文件加 `--permission-mode acceptEdits`（或在用户明确授权下用 `--dangerously-skip-permissions`）；工作目录外的材料用 `--add-dir`。
-- 在 Claude Code 里只要一个 Claude 子任务时，用内置子代理，不必起 `claude -p`。
