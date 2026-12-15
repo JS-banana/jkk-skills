@@ -20,10 +20,12 @@ npx skills add JS-banana/jkk-skills --list
 技能遵循 [Agent Skills 规范](https://agentskills.io)，Claude Code、Cursor、Codex、
 Copilot 等均可使用。
 
-指定目标 agent 用 `-a`，例如 `-a claude-code -a cursor`；
+指定目标 agent 用 `-a`，例如 `-a claude-code -a cursor`。
 
-安装后无需配置，在对话中直接描述任务即可自动触发（标注「仅用户」的技能除外），
-如「帮我写 README」「优化 AGENTS.md」。
+安装后，标注「仅用户」的技能需要手动调用；标注「模型」的技能可以直接描述任务来触发。例如，安装 [design-taste](skills/design-taste/SKILL.md) 后，可以这样区分评审和改版：
+
+- **只做评审**：「对照截图和代码，看看侧栏的选中项和未读项为什么容易混淆。按优先级列出建议，先不改代码。」
+- **直接改版**：「把侧栏的选中态和未读标记区分开，复用现有组件，并检查浅色、深色主题下的对比度。」
 
 ---
 
@@ -43,6 +45,7 @@ Copilot 等均可使用。
 | [to-excalidraw](skills/to-excalidraw/) | 模型 | 代码驱动生成、静态校验并离线渲染 Excalidraw 架构/总览画布（Rough.js 原生 JS 零 React 单文件 HTML + 紧边界 SVG） |
 | [to-html](skills/to-html/) | 模型 | 将 Markdown 研究、技术报告和实施指南编排为友好、可离线分享的 HTML 阅读预览页 |
 | [to-illustration](skills/to-illustration/) | 模型 | 将文章或概念设计成构图统一、角色一致的铅笔编辑插图、手写批注图与简单解释图 |
+| [design-taste](skills/design-taste/) | 模型 | 评审或改进产品界面：找出视觉与交互问题的根因，检查对比度和交互状态，记录项目设计决策 |
 | [write-agent-context](skills/write-agent-context/) | 模型 | 创建、演进维护与审查 AGENTS.md/CLAUDE.md 等 agent 上下文文件，并整合多工具规则 |
 | [write-readme](skills/write-readme/) | 模型 | 围绕读者优化 README：内容取舍、真实展示、阅读排版与事实核验 |
 | [agent-dispatch](skills/agent-dispatch/) | 仅用户 | 把开发、审查、独立出方案交给本机其他 Agent CLI（Codex、pi、agy、Claude Code），隔离执行、续接返工并核验结果 |

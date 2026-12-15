@@ -1,0 +1,149 @@
+# Patterns
+
+Default treatments for common surfaces: what reads as crafted, and how it
+usually goes wrong. They are defaults, not law; the project's design record
+wins, and a deviation needs a stated reason. Signal rules (selection, hover,
+focus, dimming) live in [Foundations](foundations.md#state-signals).
+
+## App Chrome (title bar / toolbar / header)
+
+- Left: where am I, as a breadcrumb such as "project › branch › item"
+  with the full path in its menu. Center: the one piece of live context
+  for the current item. Right: a few global actions.
+- Do not repeat what the sidebar shows, and do not mix icon-only and text
+  buttons in one group. Icon-only buttons carry a tooltip and an accessible
+  name.
+- Give live values a fixed width. As the window narrows, collapse the least
+  important parts first.
+
+## Sidebar and Navigation
+
+- Quiet section headers: small, secondary color, add action at the end.
+  Show a count only when the user acts on it.
+- Selection and activity (running, waiting, unread) never share a channel:
+  activity uses status dots, badges, or a connector light.
+- Row actions appear on hover or focus, and stay visible on the selected row.
+- Decorative lines (tree connectors, rails) carry state or stay hairline
+  neutral.
+- A parent level reads at least as strong as its children.
+- Each control appears once; global controls (settings, help) sit together.
+
+## Lists and Rows
+
+- Fixed leading icon slot; title on line one; metadata on line two in
+  secondary color; trailing value right-aligned in tabular figures.
+- Finished or archived items stay visible but recede (see dimming in
+  Foundations), with a bulk "clear finished" action when they pile up.
+- Truncate paths and IDs in the middle and titles at the end; show the full
+  text on hover or focus.
+
+## Settings
+
+- **macOS**: a Settings window opened from the app menu with ⌘, (no
+  toolbar settings button). Several panes switch through a toolbar that
+  marks the current one; the title follows the pane; minimize and zoom are
+  disabled; reopening restores the last pane. SwiftUI: a `Settings` scene
+  with a `TabView`, grouped `Form` inside each pane.
+- **Windows**: a full-page Settings item at the foot of the navigation
+  pane; one scrolling column up to about 1000px wide; settings cards with
+  controls at the trailing edge.
+- **iOS and Android**: an in-app settings screen of grouped rows.
+- **Web**: a settings route; left navigation for several groups, a content
+  column around 640–720px (convention).
+- Everywhere: each row has a title, a one-line description, and its
+  control at the trailing edge. A segmented control or radio group for two
+  to five options, a switch for booleans, a stepper or field for numbers.
+  Item editors (accounts, presets) get their own page, apart from global
+  toggles. Never duplicate a system-wide setting.
+- Apply immediately, validate inline, and confirm only destructive changes.
+  Show a live preview for visual settings.
+
+## Appearance and Theming
+
+- Follow the system appearance by default, and design both themes from the
+  same roles; never derive one by inverting the other.
+- **Apple platforms**: no app-specific appearance setting (HIG); people
+  think the app is broken when it ignores the system choice. Exceptions
+  need a reason in the design record: immersive media may be dark-only,
+  and content-centric professional tools (terminals, editors, readers) may
+  offer System / Light / Dark for their content.
+- **Android and Windows**: offering Light / Dark / System is the platform
+  norm, with System as the default.
+- **Web**: follow `prefers-color-scheme`; a manual override is fine for
+  apps people live in, defaulting to System.
+- Embedded content (terminal, code, charts, web views) gets a palette per
+  theme. Say where third-party content adapts only after a restart.
+- Test increased-contrast or high-contrast modes as well.
+
+## Status and Activity
+
+- One status vocabulary for the whole product (for example idle, running,
+  needs you, done, failed, ended), each a fixed word, color, and icon,
+  recorded in the design record's signal map.
+- Motion only while something is in progress. "Needs you" is steady, not
+  blinking.
+- When several items can need attention, a summary ("1 needs you · 2
+  running") that jumps to the next item by priority beats scanning.
+
+## Metrics, Quotas, Usage
+
+- Each number has one semantic everywhere: if a budget shows "remaining" in
+  one place, it never shows "used" in another. Pick the one users reason
+  in, and record it.
+- Show the tightest limit first; reveal the rest on hover or in detail.
+- Threshold colors mark the approach to a limit; pair them with the number.
+- Hide unknown or expired values, and say in the detail view when they were
+  last observed.
+
+## Empty, Loading, Error, Finished
+
+- **Empty**: what this place is for and one primary action.
+- **Loading**: nothing for very short waits, then a skeleton matching the
+  final layout; spinners only for indeterminate background work; a progress
+  value for long work.
+- **Error**: what failed, why if known, how to fix it, and a retry. No stack
+  traces in the main UI.
+- **Finished** (a process, session, or job ended): what happened (outcome,
+  duration, source) and the next actions in clear priority. Never a blank
+  void.
+
+## Dialogs and Confirmation
+
+- Title the dialog with the action; the body states the consequence and its
+  scope ("Ends the session and 2 running tasks").
+- The default button is the safe one; button order follows the platform.
+- Prefer undo or soft delete over confirmation.
+
+## Forms
+
+- Visible labels, never placeholder-only. Mark the rarer case: optional or
+  required, whichever is fewer.
+- Validate on blur and place the message under the field in plain language.
+- Prefill what can be inferred.
+
+## Onboarding
+
+- Detect instead of asking: installed tools, existing projects, permissions.
+- One primary action, with readiness shown as found, missing, or needs
+  setup, each with a next step.
+
+## Landing Pages
+
+- One message per section. Show the real product (screenshot or recording),
+  not stock art.
+- Few, decisive type steps; one display face at most; generous whitespace;
+  neutral base plus one accent.
+- Social proof only if real. No layout shift; optimized images.
+
+## Dashboards
+
+- Top-line numbers first, each with its comparison (previous period or
+  target).
+- Sparklines in dense views; no 3D; consistent units and decimals.
+
+## Characters and Mascots
+
+- Derive the character from the brand mark; it must read at 24–48pt on both
+  themes and map its states to real data.
+- Still when idle, never over content or near the user's caret, and
+  optional, with hide and motion toggles that honor reduced motion.

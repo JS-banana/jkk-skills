@@ -1,0 +1,7 @@
+interface:
+  display_name: "Design Taste"
+  short_description: "Raise UI quality: diagnose, tokens, themes, states, reviews"
+  default_prompt: "Use $design-taste to review this interface and propose crafted, prioritized improvements."
+
+policy:
+  allow_implicit_invocation: true

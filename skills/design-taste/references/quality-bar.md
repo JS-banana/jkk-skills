@@ -1,0 +1,125 @@
+# Quality Bar
+
+The rubric for shipping a UI change and for audits. "Cheap" is rarely one
+big mistake; it is many small inconsistencies.
+
+- **Hard checks** are the floor: standards, platform requirements, and
+  defects that break meaning. A failure is a blocker. No deviation.
+- **Default checks** are this skill's taste. A miss is major when it is
+  visible inconsistency or a missing state, minor when it is polish. The
+  design record may overrule one with a stated reason.
+
+## Hard Checks
+
+### Perceivable
+- Text contrast ≥ 4.5:1; large text (≥ 24px, or ≥ 18.5px bold) ≥ 3:1
+  (WCAG 1.4.3). Apple platforms also allow 3:1 for bold text. Disabled
+  controls, decoration, and logos are exempt.
+- ≥ 3:1 against neighbors for anything needed to identify a control or its
+  state: a control's only boundary, focus indicators, selection and check
+  indicators, meaningful icons and chart marks (1.4.11). Decorative
+  dividers are exempt.
+- Color is never the only carrier of meaning (1.4.1): selection, status,
+  errors, and links each have a second cue: text, shape, icon, or weight.
+- Text never falls below the platform floor: macOS 10pt, iOS 11pt with
+  Dynamic Type supported, Windows 12px regular or 14px semibold.
+- Layouts survive larger text: user text-spacing overrides on the web
+  (1.4.12), Dynamic Type on iOS, font scale on Android.
+
+### Operable
+- Every interactive element is reachable and usable by keyboard, with a
+  visible focus indicator (2.4.7) that its container never hides (2.4.11).
+- Targets meet the platform minimum: web 24×24 CSS px or the 2.5.8
+  spacing exception; iOS 28×28pt; macOS 20×20pt; Android 48×48dp; Windows
+  touch about 40×40 epx.
+- Icon-only controls have an accessible name (4.1.2): `aria-label`,
+  `accessibilityLabel`, `contentDescription`, `AutomationProperties.Name`.
+- Reduced-motion and increased-contrast settings are honored.
+
+### Correct
+- Every surface defines empty, loading, error, and finished states, plus
+  overflow, zero, and unknown data. No placeholder ("—", "N/A", lorem
+  ipsum) ships to users; unknown values hide or explain themselves.
+- Changing values have reserved width; data updates cause no layout shift.
+- Every supported theme renders every screen legibly; no hard-coded color
+  bypasses the theme.
+- Destructive actions state consequence and scope, and the default choice
+  is the safe one.
+
+## Default Checks
+
+### Meaning
+- Each signal (color, glow, weight, motion, badge) means one thing
+  product-wide, as listed in the design record's signal map.
+- Decorative marks encode data or go.
+- Status uses one vocabulary: same words, colors, and icons everywhere.
+
+### Hierarchy and information
+- One primary action per view; secondary actions are quieter.
+- About three text levels per view: title, body, secondary.
+- Nothing appears twice on one screen: duplicate toggles, repeated names,
+  the same count in two places.
+- Counts and metrics appear only if they change what the user does.
+
+### Layout
+- Spacing comes from one scale; equal things get equal padding.
+- Edges align to a few vertical lines; icons center optically on text.
+- Group with proximity and fills; no box-in-box, no doubled borders.
+- Radii come from one scale; nested corners are concentric where the
+  platform does that.
+
+### Typography
+- Sizes, weights, line heights, and CJK setting follow Foundations ›
+  Typography; two weights plus one emphasis weight per view.
+- Tabular figures for changing numbers.
+- Deliberate truncation: middle for paths and IDs, end for titles, full
+  text on hover or focus.
+
+### Color
+- One accent; status colors for status only.
+- Each theme tuned on its own per Foundations › Color; no inverted brand
+  colors.
+
+### Icons and imagery
+- One icon family and stroke weight per surface; filled versus outline
+  only when it means selected or active.
+- Solid glyphs drawn smaller than open ones to balance optically.
+- Parent icons at least as heavy as children; controls quieter than
+  content.
+- No emoji standing in for product icons; no stock-illustration clichés.
+
+### Motion
+- Motion only for state change or direct feedback; idle screens are still.
+- Durations within the Foundations defaults; nothing animates near the
+  caret or reading position.
+- Ambient loops pause when hidden, occluded, or in low-power mode; no
+  timers or redraws while nothing changes.
+- Loading indicators wait out short delays; skeletons only for page or
+  panel loads.
+
+### Platform fit
+- Windows, navigation, settings, menus, shortcuts, and control order
+  follow platform conventions (see Patterns).
+- Appearance follows the system unless the platform and product justify
+  an override (see Patterns › Appearance).
+
+### Copy
+- Buttons start with a verb and name the outcome ("继续对话", "移入历史").
+- One term per concept; no internal jargon in the UI.
+- Chinese UI uses full-width punctuation and natural word order; mixed
+  Chinese and Latin text stays readable.
+
+## What Reads as Cheap
+
+- Borders around everything; cards in cards; heavy drop shadows.
+- Rainbow accents, gradients on every surface, glow as decoration.
+- Three primary buttons in one view; tiny gray text for important
+  information; walls of equal-weight text.
+- Mixed icon styles, sizes, and stroke weights.
+- Meaningless counts, duplicated controls, labels that restate the obvious.
+- Animated decoration that never stops; spinners for instant actions.
+- Custom controls that miss platform behavior (focus, keyboard, menus).
+- Radii and spacing that are almost, but not quite, the same.
+- The generic template look: purple-blue gradient meshes, a centered hero
+  over a dark mesh, three equal feature cards, glass on everything,
+  gradient text, and copy like "Elevate", "Seamless", "Unleash".
