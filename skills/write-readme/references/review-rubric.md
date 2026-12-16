@@ -10,15 +10,18 @@ they are not a required section list or a default numerical scorecard.
 - Claims and examples have evidence. Source capability, release availability,
   and observed runtime behavior are not conflated. Important limitations are
   findable where they qualify a promise.
-- **Maintainer test**: If you removed the maintainer- and ops-focused
-  paragraphs, would a first-time visitor lose anything needed to decide or
+- **Maintainer and UI-tour tests**: If you removed maintainer/ops paragraphs
+  and self-evident UI walk-throughs (buttons, drawers, and details obvious on
+  first use), would a first-time visitor lose anything needed to decide or
   start? Unless the primary audience is contributors, trim or relocate what
-  fails this test.
-- Each section earns its place. Repeated ideas or duplicate visuals have been
-  consolidated; detailed instructions live where they belong rather than
-  crowding the entrance.
+  fails these tests.
+- Each section earns its place. Repeated ideas, duplicate overview/inventory
+  lists, and duplicate visuals have been consolidated; compared with the
+  previous accepted version, newly added blocks answer new questions rather
+  than inflating length.
 - Changes preserve accepted content and layout where the user wanted them kept.
-  Referenced guides and language variants remain consistent. On a public
+  Referenced guides and language variants stay aligned in counts, links,
+  images, and qualifications. On a public
   repository, the About description and topics agree with the opening (see
   [Repository Facade](presentation.md#repository-facade)).
 
@@ -27,14 +30,19 @@ they are not a required section list or a default numerical scorecard.
 For presentation work, inspect the rendered result using the guidance in
 [presentation](presentation.md). Check the body as well as the opening:
 
+- Does the first screen show name, purpose, primary action, and a legible
+  primary visual at both desktop and narrow widths?
 - Can a reader scan the main groups and find how to start?
 - Does each paragraph have a coherent topic, with distinct topics separated?
-- Do headings, emphasis, links, and whitespace convey priority without competing?
-- Does each visual add information, and remain understandable at its shown size?
+- Do headings, emphasis, links, and whitespace convey priority without
+  competing, and do feature lists avoid mirroring product navigation as
+  redundant deep links?
+- Are visuals concentrated near the opening rather than scattered through the
+  body, with each panel understandable at its shown size?
 - Are short instructions directly readable, with disclosures reserved for
   genuinely substantial optional material?
-- Does the narrow layout remain readable without overflow, crushed table
-  columns, or awkward link walls?
+- Does the narrow layout remain readable without overflow, awkward CJK or
+  table-column wraps, or link walls?
 
 An attractive hero does not establish that the whole page works. A shorter file
 does not guarantee lower reading effort, and a longer file does not guarantee

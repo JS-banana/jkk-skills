@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Conservative, offline checks for common README syntax; not a Markdown renderer.
 
-Covered forms include ordinary inline/reference Markdown links, HTML href/src/
-poster/srcset attributes, URL-decoded local paths, and common Markdown/HTML
-heading anchors. Code examples and HTML comments are excluded from those checks.
+Covered forms include ordinary inline/reference Markdown links, HTML
+href/src/poster/srcset attributes, URL-decoded local paths, and common
+Markdown/HTML heading anchors. An <img> without an alt attribute, or a Markdown
+image with empty alt text, produces an accessibility warning rather than a
+failure. Code examples and HTML comments are excluded from these checks.
 
 Complex nested Markdown, data-URL srcset entries, and some Unicode or formatted
 heading slugs need manual review. When a target contains uncertain heading
@@ -159,6 +161,8 @@ class HTMLContent(HTMLParser):
                     fields = candidate.split()
                     if fields:
                         self.refs.append((number, fields[0]))
+        if tag == "img" and "alt" not in values:
+            self.warnings.append(f"line {number}: <img> element has no alt attribute (accessibility)")
         if self.heading and tag == "img":
             self.warnings.append(f"line {number}: image inside HTML heading is not fully parsed for anchors")
         if re.fullmatch(r"h[1-6]", tag):
@@ -226,6 +230,8 @@ def markdown_refs(source: str) -> tuple[list[tuple[int, str]], list[str]]:
             warnings.append(f"line {line_number(source, match.start())}: reference definition could not be parsed")
     for start, end in reversed(definition_spans):
         source = source[:start] + blank(source[start:end]) + source[end:]
+    for match in re.finditer(r"(?<!\\)!\[\s*\]\(", source):
+        warnings.append(f"line {line_number(source, match.start())}: Markdown image has empty alt text (accessibility)")
     # Scan each destination, so linked images expose both the image and link.
     for match in re.finditer(r"(?<!\\)\]\(", source):
         if not re.search(r"(?<!\\)\[", source[source.rfind("\n", 0, match.start()) + 1:match.start()]):

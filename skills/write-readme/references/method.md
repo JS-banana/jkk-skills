@@ -79,14 +79,19 @@ trust and try it. A live link or download can be a finished app's quick start. A
 library may need a code example near the top. Installation and quick start need
 not be two separate sections when they describe the same path.
 
-Use familiar, specific language. Explain a feature through what someone can do
-with it. Avoid internal status reports, generic promotional adjectives, and
-invented community or roadmap sections. Keep terminology consistent with the
-product. Match the user's requested language, otherwise the existing README.
+Use familiar, specific language. Explain a feature at the capability level—what
+someone can do with it—and leave self-evident UI mechanics (buttons, drawers,
+tabs, shortcuts) to the product unless omitting them blocks first use. Avoid
+internal status reports, generic promotional adjectives, and invented community
+or roadmap sections. Keep terminology consistent with the product. Match the
+user's requested language, otherwise the existing README.
 
-Each paragraph should have one coherent purpose. Use lists for parallel choices
-or steps and tables for actual comparisons or compact reference maps; do not
-convert ordinary explanation into a feature inventory merely to look organized.
+Each paragraph or bullet should have one coherent purpose; an item needing
+several clauses usually carries detail the entrance does not need. Use lists for
+parallel choices or steps and tables for actual comparisons or compact reference
+maps; do not convert ordinary explanation into a feature inventory merely to
+look organized. When a prose tour and a feature or coverage table describe the
+same capabilities, merge them into one compact overview instead of keeping both.
 
 Examples of editorial decisions (adapt the purpose, not the wording):
 
@@ -102,11 +107,17 @@ Examples of editorial decisions (adapt the purpose, not the wording):
 ## Interpret Feedback Before Editing
 
 "Too repetitive" calls for choosing which occurrence does the job best, not
-merely shortening every occurrence. "Too dense" may require separating topics,
-reducing emphasis and links, or shortening a heading; fewer words crammed into
-one paragraph can make it worse. "Too much like a manual" calls for changing
-content priority and cutting or moving internal detail, not decorating the same
-instructions.
+merely shortening every occurrence. "Too wordy" or "is all this necessary" calls
+for cutting and merging at the section or item level—combining parallel lists,
+folding short command notes into code comments, and dropping prose that repeats
+the tagline or primary visual; after tightening, re-check for accidentally
+dropped qualifications (such as platform differences) and cross-language parity.
+"Too dense" may require separating topics, reducing emphasis and links, or
+shortening a heading; fewer words crammed into one paragraph can make it worse.
+"Too much like a manual" calls for changing content priority and cutting or
+moving internal detail, not decorating the same instructions. "Images scattered
+across sections" calls for consolidating essential views into the opening visual
+unit (see [presentation](presentation.md)).
 
 Identify what the user accepted, what failed, and what the next revision should
 make observable. Apply a local edit for a local issue. For composition feedback,

@@ -46,7 +46,8 @@ skill's invocation alone.
    Preserve what the user has accepted; ask only when an unresolved audience,
    depth, or scope choice would materially change the result.
 2. **Plan a minimal reading path.** Decide what stays, what moves to an
-   existing document, and what to omit before inspecting every internal file.
+   existing document, what to omit, and how many visuals (and where) the page
+   needs before inspecting every internal file or capturing screenshots.
    When the user has not asked for an exhaustive manual, start with the
    smallest entrance that covers what the project is, why it fits, how to try
    it, and where to go next; adding detail later is cheaper than cutting bloat.
@@ -61,10 +62,11 @@ skill's invocation alone.
    project. Use natural prose, concrete examples, and visual evidence where
    helpful. Choose sections around reader questions, not a template checklist.
 5. **Verify the result.** Check facts and references, run the static helper
-   for checks it covers, and inspect the rendered page when presentation
-   changed. On a public repository whose opening changed, also compare it with
-   the About description and topics. Report consequential validation gaps
-   honestly without implying full acceptance.
+   for checks it covers, inspect final media files at full size, and check the
+   rendered page—including the first screen at desktop and narrow widths—when
+   presentation changed. On a public repository whose opening changed, also
+   compare it with the About description and topics. Report consequential
+   validation gaps honestly without implying full acceptance.
 6. **Integrate feedback.** Reassess the affected composition when feedback is
    about density, repetition, or hierarchy. Preserve accepted areas and remove
    superseded fixes instead of accumulating patches.
@@ -77,11 +79,9 @@ check, not proof that a changeable fact is still current. Use user-provided
 facts with their stated scope; ask or omit when uncertainty matters.
 
 Preserve useful accurate information where it belongs, not automatically in the
-README. When the primary reader is not a maintainer, omitting internal
-mechanics already owned by code, scripts, CI workflows, or deployment configs
-is good editing—not lost information—and does not justify creating a new guide
-just to house them. Do not turn one task's aesthetic preferences into universal
-rules for all projects.
+README; [Writing method](references/method.md#select-before-collecting-deeply)
+covers what to omit, move, or link instead. Do not turn one task's aesthetic
+preferences into universal rules for all projects.
 
 ## Validation and Delivery
 

@@ -294,6 +294,25 @@ class="example"><code>
         self.assertIn("not checked", result.stdout)
         self.assertIn("could not be fully parsed", result.stdout)
 
+    def test_missing_image_alt_warns_without_failing(self):
+        self.write("a.png")
+        messages = ("<img> element has no alt attribute", "Markdown image has empty alt text")
+        warned = self.readme('''# Project
+<img src="a.png">
+![](a.png)
+''')
+        self.assert_pass(warned)
+        for message in messages:
+            self.assertIn(message, warned.stdout)
+
+        clean = self.readme('''# Project
+<img src="a.png" alt="">
+![App screenshot](a.png)
+''')
+        self.assert_pass(clean)
+        for message in messages:
+            self.assertNotIn(message, clean.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
