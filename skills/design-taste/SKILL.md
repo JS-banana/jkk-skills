@@ -1,14 +1,14 @@
 ---
 name: design-taste
 description: >
-  Raise the visual and interaction quality of a product interface (app,
-  desktop, mobile, web app, or marketing page) so it feels crafted, calm,
-  and native. Use when creating or changing screens and components, setting
-  up tokens or light/dark themes, or reviewing or redesigning a UI, and for
-  requests like "做得好看点", "有设计感", "不要廉价感", "UI 改版", "界面评审",
-  "polish the UI", or "design review". Not for HTML reading pages from
-  Markdown (to-html), diagrams (to-excalidraw), article images
-  (article-visuals, to-illustration), README presentation (write-readme),
+  Raise the visual and interaction quality of a product UI (desktop,
+  mobile, web app, or marketing page) so it feels crafted, calm, and
+  native. Use when building, changing, or reviewing screens, components,
+  themes, or motion, including feedback on how a UI looks or feels:
+  "好看点", "有设计感", "廉价感", "看着小", "空旷", "拥挤", "生硬",
+  "加动效", "质感", "界面评审", "polish the UI". Not for Markdown-to-HTML
+  pages (to-html), diagrams (to-excalidraw), article images
+  (article-visuals, to-illustration), README layout (write-readme),
   naming, or copy-only work.
 license: MIT
 ---
