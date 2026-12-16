@@ -4,12 +4,11 @@ description: >
   Raise the visual and interaction quality of a product UI (desktop,
   mobile, web app, or marketing page) so it feels crafted, calm, and
   native. Use when building, changing, or reviewing screens, components,
-  themes, or motion, including feedback on how a UI looks or feels:
-  "好看点", "有设计感", "廉价感", "看着小", "空旷", "拥挤", "生硬",
-  "加动效", "质感", "界面评审", "polish the UI". Not for Markdown-to-HTML
-  pages (to-html), diagrams (to-excalidraw), article images
-  (article-visuals, to-illustration), README layout (write-readme),
-  naming, or copy-only work.
+  themes, or motion, including feedback on how a UI looks or feels, such
+  as "做得好看点", "看着有点挤", "加点动效", or "界面评审". Not for
+  Markdown-to-HTML pages (to-html), diagrams (to-excalidraw), article
+  images (article-visuals, to-illustration), README layout
+  (write-readme), naming, or copy-only work.
 license: MIT
 ---
 
