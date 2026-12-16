@@ -15,6 +15,9 @@ big mistake; it is many small inconsistencies.
 - Text contrast ≥ 4.5:1; large text (≥ 24px, or ≥ 18.5px bold) ≥ 3:1
   (WCAG 1.4.3). Apple platforms also allow 3:1 for bold text. Disabled
   controls, decoration, and logos are exempt.
+- Text on a tinted fill (selected, hover, badge) is measured against the
+  worst fill it sits on, usually accent text on an accent tint. Hover
+  fills are exempt; the text on them is not.
 - ≥ 3:1 against neighbors for anything needed to identify a control or its
   state: a control's only boundary, focus indicators, selection and check
   indicators, meaningful icons and chart marks (1.4.11). Decorative
@@ -34,7 +37,10 @@ big mistake; it is many small inconsistencies.
   touch about 40×40 epx.
 - Icon-only controls have an accessible name (4.1.2): `aria-label`,
   `accessibilityLabel`, `contentDescription`, `AutomationProperties.Name`.
-- Reduced-motion and increased-contrast settings are honored.
+- Reduced-motion and increased-contrast settings are honored. Under
+  reduced motion, nothing that moves still moves: slides, offsets, and
+  matched-geometry or shared-element moves become a fade or an instant
+  change; a shorter duration is not enough.
 
 ### Correct
 - Every surface defines empty, loading, error, and finished states, plus
@@ -79,6 +85,11 @@ big mistake; it is many small inconsistencies.
 - One accent; status colors for status only.
 - Each theme tuned on its own per Foundations › Color; no inverted brand
   colors.
+- Accent-colored text and icons use one accent-text role per theme; a
+  failing pair is fixed in that role, not per view.
+- A color theme reaches every surface it claims (canvas, cards, panels,
+  inputs, calendar cells); a near-white card on a tinted canvas reads as
+  unthemed.
 
 ### Icons and imagery
 - One icon family and stroke weight per surface; filled versus outline
@@ -90,6 +101,8 @@ big mistake; it is many small inconsistencies.
 
 ### Motion
 - Motion only for state change or direct feedback; idle screens are still.
+- Durations and curves come from shared motion levels; no literal
+  durations or transitions in views.
 - Durations within the Foundations defaults; nothing animates near the
   caret or reading position.
 - Ambient loops pause when hidden, occluded, or in low-power mode; no
@@ -106,12 +119,18 @@ big mistake; it is many small inconsistencies.
 ### Copy
 - Buttons start with a verb and name the outcome ("继续对话", "移入历史").
 - One term per concept; no internal jargon in the UI.
+- Warm or playful copy that states a fact ("3 done today", "all done")
+  uses the right data semantic; check what the count actually counts.
 - Chinese UI uses full-width punctuation and natural word order; mixed
   Chinese and Latin text stays readable.
 
 ## What Reads as Cheap
 
 - Borders around everything; cards in cards; heavy drop shadows.
+- Several solid accent blocks in one view: every selected segment, chip,
+  and button filled.
+- A square-cornered slab butted against a rounded window or beside
+  rounded cards.
 - Rainbow accents, gradients on every surface, glow as decoration.
 - Three primary buttons in one view; tiny gray text for important
   information; walls of equal-weight text.

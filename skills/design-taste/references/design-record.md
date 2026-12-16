@@ -42,7 +42,7 @@ than guessing.
 - D-01 <date>: <decision>. Why: <reason>. Overturns: <spec or none>.
 
 ## No-Go
-- <things the owner rejected, with the reason>
+- <things the owner rejected, or tried and reverted, with the reason>
 
 ## Corrections
 - <date>: "<the owner's words>" -> rule: <what to do from now on>
@@ -53,6 +53,8 @@ than guessing.
 - Read it at the start of UI work; follow it over this skill's defaults.
 - When the owner corrects a taste choice, add the correction as a rule in the
   same session. The same correction twice means the record was incomplete.
+- When the owner says they tried something and undid it, add it to No-Go
+  with their reason; do not propose it again.
 - When a decision overturns an older one or a spec, update both in place.
 - If a correction recurs across projects, it is a candidate for this skill's
   defaults; mention it to the user rather than changing the skill silently.

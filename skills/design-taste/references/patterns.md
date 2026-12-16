@@ -27,6 +27,12 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
   neutral.
 - A parent level reads at least as strong as its children.
 - Each control appears once; global controls (settings, help) sit together.
+- Drawing selection yourself (to follow a theme, or to slide the
+  highlight between rows) drops the native list's arrow-key navigation:
+  restore it, or state the trade-off.
+- Sidebar size reads against the content beside it: weigh row text,
+  icon, and row height against the page title and the sidebar's width,
+  not against the system default alone.
 
 ## Lists and Rows
 
@@ -36,6 +42,23 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
   Foundations), with a bulk "clear finished" action when they pile up.
 - Truncate paths and IDs in the middle and titles at the end; show the full
   text on hover or focus.
+
+## Detail Panels and Inspectors
+
+- In a rounded window, a detail or editor panel either is the system
+  inspector or floats as a card: inset from the window edges, in the same
+  radius and shadow family as the other floating surfaces (input bar,
+  popovers). A square slab cut out of the window edge reads as harsh.
+- One visual language, behavior by job: short pickers stay native
+  popovers that close on outside click; a long editing panel closes on
+  outside click, Esc, or × without losing input (drafts persist, failed
+  saves keep the panel open); a panel the user works alongside (drop
+  targets, a day list) closes only explicitly.
+- When the panel sits beside content, the content's width changes in the
+  same transition as the panel, including when the panel's content type
+  and width change; otherwise the panel seems to jump out.
+- The side-by-side threshold counts the panel's insets, not just its
+  width.
 
 ## Settings
 
@@ -56,7 +79,12 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
   Item editors (accounts, presets) get their own page, apart from global
   toggles. Never duplicate a system-wide setting.
 - Apply immediately, validate inline, and confirm only destructive changes.
-  Show a live preview for visual settings.
+  Show a live preview for visual settings, kept on the same page as the
+  options it previews.
+- A settings page that feels crowded is usually heavy, not tight: several
+  solid selected segments plus outlined swatches. Use a tint with accent
+  text for selection, group related rows, and keep one solid accent area
+  at most.
 
 ## Appearance and Theming
 
@@ -71,6 +99,11 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
   norm, with System as the default.
 - **Web**: follow `prefers-color-scheme`; a manual override is fine for
   apps people live in, defaulting to System.
+- Color themes beyond light and dark (warm paper, sage, graphite) are a
+  whole look: accent, canvas, surfaces, and any texture change together.
+  Prefer a few complete themes over independent axes that multiply into
+  combinations. Texture belongs on the canvas, never under text; surfaces
+  take a light tint of the theme instead.
 - Embedded content (terminal, code, charts, web views) gets a palette per
   theme. Say where third-party content adapts only after a restart.
 - Test increased-contrast or high-contrast modes as well.
@@ -97,7 +130,12 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
 
 ## Empty, Loading, Error, Finished
 
-- **Empty**: what this place is for and one primary action.
+- **Empty**: what this place is for and one primary action, placed near
+  the optical center (about 40% down) rather than pinned to the top. One
+  shared component across pages, so every empty page gets the same
+  care. Personality is welcome when it stays calm: a symbol effect once
+  on appear and on hover, never looping; warm copy (time of day); still
+  under reduced motion. Any fact the copy states must be true.
 - **Loading**: nothing for very short waits, then a skeleton matching the
   final layout; spinners only for indeterminate background work; a progress
   value for long work.

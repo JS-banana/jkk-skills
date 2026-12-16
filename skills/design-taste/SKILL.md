@@ -51,16 +51,25 @@ for redesigns, mockups, second opinions, and capture commands.
 
 ## Working Method
 
-1. **Load the project's taste.** Read the design record if it exists. If
-   not, and the work is more than a one-off fix, offer to create one.
-   Then look at the real interface (running app, screenshots, or offscreen
-   renders) and the code that draws it. Never design from memory of code.
+1. **Load the project's taste.** Read the design record if it exists,
+   including its No-Go list: never re-propose what the owner already tried
+   and reverted. If there is no record and the work is more than a one-off
+   fix, offer to create one. Then look at the real interface (running app,
+   screenshots, or offscreen renders) and the code that draws it. Never
+   design from memory of code.
 2. **Diagnose causes, not symptoms.** Sort findings into *semantics* (one
    signal, one meaning), *information* (what earns space), *system fit*
    (platform conventions, tokens, materials), and *finish* (states,
    alignment, copy), each with evidence. Twenty symptoms usually share
    three causes; fix the causes, and still answer every point the user
    raised with its cause and target.
+   - A complaint about feel ("looks small", "empty", "crowded", "sharp",
+     "stiff") is about relationships, not absolute values. Measure the
+     element against its neighbors, its container, and the space around
+     it, and answer with an A/B capture, not a number that says it is fine.
+   - Before fixing one surface, list every surface of the same kind (all
+     empty states, all panels, all selected states, every surface a theme
+     should reach) and fix the class in one pass.
 3. **Repair the foundation before decorating.** Route type, spacing,
    radius, color, elevation, and motion through tokens. Prefer native
    controls and system materials so the product inherits platform polish;
@@ -78,8 +87,12 @@ for redesigns, mockups, second opinions, and capture commands.
    accepted decisions intact.
 6. **Verify by looking.** Capture both themes, narrow and wide sizes, and
    every state (empty, loading, error, finished, long text, zero, huge
-   numbers, unknown), then run the quality bar. For motion, confirm idle
-   UI is still and idle cost is near zero.
+   numbers, unknown), then run the quality bar. For motion, capture
+   intermediate frames and confirm idle UI is still and idle cost is near
+   zero. Show before and after as 1:1 crops of what changed; when a slice
+   changes nothing visible (a refactor, a contrast fix), say so before the
+   user looks. For large changes, offer an independent post-build review
+   ([Process](references/process.md#4-second-opinion)).
 7. **Record.** Write new decisions and the user's corrections into the
    design record, and update any spec they overturn.
 

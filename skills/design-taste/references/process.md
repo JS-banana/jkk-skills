@@ -89,6 +89,21 @@ What is specific to design:
   Settle disputes with measurement ("the header is 28pt, not 44"), not
   authority.
 
+After a large build, a read-only review of the diff against the plan
+catches what the builder's own captures miss: motion that still moves
+under reduced motion, layout math off by an inset, copy whose numbers
+count the wrong thing, contrast on tinted fills.
+
+- **Give**: the diff range, the plan files, the invariants that must not
+  break (save and dismiss rules, data rules), and what was verified in
+  the running app.
+- **Ask for**: a coverage table (each plan item done / partial / not
+  done, with locations), then findings ranked by severity, each with how
+  it happens, what else shares it, and a suggested fix.
+- **Close**: verify each finding in code before fixing it; findings left
+  unfixed go to the user with a reason; a second round reviews only the
+  fix diff.
+
 ## 5. Decide and Record
 
 Present at most five decisions, each with options, a recommendation, and
@@ -105,12 +120,22 @@ prompts local unless the project wants them.
 Slice work so each slice can be tried alone, usually: quick wins → states →
 settings → tokens and theming → the signature surface → delight. For a
 signature surface (mascot, hero), approve a static sheet at real sizes on
-both themes before animating.
+both themes before animating. A slice the user cannot see (shared tokens,
+motion levels, a contrast fix) either ships with the first visible change
+or is announced as invisible before the user tries a build.
 
 Each slice ships with captures of both themes at narrow and wide sizes, the
-relevant states, a quality-bar pass, contrast checks, keyboard and
-reduced-motion checks, idle cost for anything animated, and a short list of
-things for the user to try.
+relevant states, a quality-bar pass, contrast checks, keyboard checks, idle
+cost for anything animated, and a short list of things for the user to try.
+
+- **Comparisons**: before and after side by side, cropped to the changed
+  element at 1:1. A downscaled full window hides a 20% color shift or a
+  4pt change, and the user will say they see no difference.
+- **Rarely used system settings** (reduced motion, increased contrast):
+  route their handling through one place, review that no view bypasses
+  it, and report the live look as unverified, unless capturing it costs
+  little (web emulation, a simulator toggle). Changing a setting for the
+  whole machine needs the user's consent.
 
 ### Capture
 
@@ -126,5 +151,19 @@ things for the user to try.
 - **Android**: `adb shell cmd uimode night yes`,
   `adb shell settings put system font_scale 1.3`,
   `adb exec-out screencap -p > out.png`.
+- **macOS native apps**: run an isolated build against a separate data
+  store seeded with synthetic items, and pass appearance through launch
+  arguments rather than writing the user's preferences. Capture a window
+  with `screencapture -l <windowID>` (look up the ID by process and
+  window title; `-o` drops the shadow). For motion, record it with
+  `screencapture -v -V 2 -l <windowID> clip.mov` and extract frames
+  (`ffmpeg -i clip.mov -vf fps=30 f%03d.png`), or take a burst of stills
+  when the screen may go static, since a static screen emits no frames. Drive the UI through
+  accessibility actions, and post real mouse events (CGEvent) when the
+  behavior depends on clicks, hovers, or drags: System Events
+  `click at` is an accessibility press, not a click. Watch for an input
+  method turning typed Latin letters into candidates (type digits),
+  Stage Manager taking the window away, and a recording that silently
+  keeps an old file because `screencapture` will not overwrite it. Warn the user that automation takes the foreground.
 - **Desktop apps without automation**: ask the user for screenshots of the
   named states rather than describing them from code.

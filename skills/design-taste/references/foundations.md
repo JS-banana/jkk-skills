@@ -44,13 +44,18 @@ re-check with `scripts/contrast.py` after changing any value.
 | `text.secondary` | `#5F5F64` | `#A1A1AA` | Metadata, descriptions, placeholders |
 | `text.disabled` | `#A1A1A6` | `#6B6B73` | Disabled controls only |
 | `accent` | `#2357D9` | `#6B9BFF` | Primary action, focus, links, selection cue |
+| `accent.text` | `#2357D9` | `#6B9BFF` | Accent-colored text and icons, including on `fill.selected` |
 | `on.accent` | `#FFFFFF` | `#0B1020` | Text on an accent fill |
 | `status.success` | `#1A7D44` | `#4CC38A` | Done, healthy |
 | `status.active` | `#0B7A83` | `#5FD4DC` | Running, in progress |
 | `status.attention` | `#A35700` | `#F5B04C` | Needs the user |
 | `status.danger` | `#D1362F` | `#FF6B63` | Error, destructive |
 
-One accent; status colors carry status only. Dark themes use a dark gray
+One accent; status colors carry status only. In this palette
+`accent.text` equals `accent` (5.1:1 on `fill.selected`). A theme whose
+accent is lighter (warm browns, sage greens) darkens `accent.text` in
+light mode, about 20% toward black keeps the hue, and checks it on its
+tint and hover fills. Dark themes use a dark gray
 canvas rather than pure black, and off-white rather than pure white text
 (Material convention). Code and terminal areas get their own palette per
 theme (foreground, background, cursor, selection, 16 ANSI colors), and an
@@ -60,12 +65,13 @@ app that hosts terminals answers color queries with that palette.
 
 Each state gets its own channel, and none relies on color alone:
 
-- **Hover / pressed**: `fill.hover` / `fill.pressed`. Transient, so no
-  contrast requirement.
+- **Hover / pressed**: `fill.hover` / `fill.pressed`. The fill is
+  transient and exempt; text on it still meets 4.5:1.
 - **Selected**: either `fill.selected` *plus* a non-color cue (a 2–3px
   accent leading bar, a checkmark, or a filled icon), or a solid accent
   fill with `on.accent` text. A soft fill alone sits near 1.2:1 against
-  its neighbors and fails WCAG 1.4.1.
+  its neighbors and fails WCAG 1.4.1. Text on the soft fill uses
+  `accent.text`.
 - **Focus**: a visible ring of at least 2px in `accent`, 3:1 against what
   surrounds it, never clipped by its container.
 - **Activity** (running, unread, needs you): status dots, badges, or text
@@ -122,6 +128,10 @@ Prefer fills and spacing to shadows; shadows are for floating layers.
 
 ## Motion
 
+- **Levels**: define motion once and name it by job: hover feedback,
+  in-place state change, layout change (content moves or reflows), and an
+  edge slide. Views use the levels, never literal durations, so reduced
+  motion and tuning live in one place.
 - **Durations** (NN/g; convention): about 100ms for direct feedback,
   200–300ms for show, hide, and expand, up to 400ms for large layout
   moves; exits a little shorter than entrances. Platforms have their own
@@ -129,7 +139,10 @@ Prefer fills and spacing to shadows; shadows are for floating layers.
 - **Easing** (M3): standard `cubic-bezier(.2,0,0,1)`, enter
   `cubic-bezier(0,0,0,1)`, exit `cubic-bezier(.3,0,1,1)`. Springs for
   direct manipulation.
-- **Reduced motion**: replace movement with a fade or an instant change.
+- **Reduced motion**: replace movement with a fade or an instant change,
+  inside the motion levels, so transitions (slide, move) and matched
+  geometry degrade too. Layout changes complete instantly; in-place
+  changes may keep a short fade.
 - **Ambient loops**: cap their frame rate; the pause rules are in the
   quality bar.
 
