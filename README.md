@@ -45,7 +45,7 @@ npx skills add JS-banana/jkk-skills --list
 | [to-excalidraw](skills/to-excalidraw/) | 🤖 | 用代码生成 Excalidraw 架构图，校验后离线渲染为 HTML/SVG |
 | [to-html](skills/to-html/) | 🤖 | 把 Markdown 报告排成可离线分享的 HTML 阅读页 |
 | **产品与门面** | | |
-| [design-taste](skills/design-taste/) | 🤖 | 评审或改进产品界面，找出视觉与交互问题的根因 |
+| [design-taste](skills/design-taste/) | 🤖 | 评审和打磨产品界面，对照参考产品、精简操作、检查动效 |
 | [write-readme](skills/write-readme/) | 🤖 | 面向读者优化 README，并同步仓库 About 与 Topics |
 | [checkup](skills/checkup/) | 🙋 | 只读体检项目全貌，指出最值得先做的一件事 |
 | **Agent 协作** | | |
@@ -61,7 +61,8 @@ npx skills add JS-banana/jkk-skills --list
 
 安装后，🤖 技能直接描述任务就会触发，措辞决定它做到哪一步。以 [design-taste](skills/design-taste/SKILL.md) 为例：
 
-- **只做评审**：「对照截图和代码，看看侧栏的选中项和未读项为什么容易混淆。按优先级列出建议，先不改代码。」
-- **直接改版**：「把侧栏的选中态和未读标记区分开，复用现有组件，并检查浅色、深色主题下的对比度。」
+- **只做评审**「对照截图和代码，看看侧栏的选中项和未读项为什么容易混淆。按优先级列出建议，先不改代码。」
+- **先看方案**「对照我喜欢的应用，看看添加和刷新能否只留图标。用同一组示例数据展示详情展开、收起和切换时的效果，暂不改产品代码。」
+- **直接改版**「把侧栏的选中态和未读标记区分开，复用现有组件，并检查浅色、深色主题下的对比度。」
 
 🙋 技能不会自动触发，需要按名字调用，例如在 Claude Code 里输入 `/learn-project`。

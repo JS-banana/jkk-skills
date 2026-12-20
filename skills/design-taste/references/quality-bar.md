@@ -61,10 +61,13 @@ big mistake; it is many small inconsistencies.
 - Status uses one vocabulary: same words, colors, and icons everywhere.
 
 ### Hierarchy and information
-- One primary action per view; secondary actions are quieter.
+- Give the main reading or action clear priority. A monitoring view may
+  need no prominent button.
 - About three text levels per view: title, body, secondary.
-- Nothing appears twice on one screen: duplicate toggles, repeated names,
-  the same count in two places.
+- Remove redundant toggles, headings, helper paragraphs and copied
+  summaries. Keep context when a separate pane or preview needs it.
+- Icon-only commands remain understandable without hovering. Check that
+  shrinking a glyph has preserved the target size and focus indicator.
 - Counts and metrics appear only if they change what the user does.
 
 ### Layout
@@ -105,8 +108,11 @@ big mistake; it is many small inconsistencies.
   durations or transitions in views.
 - Durations within the Foundations defaults; nothing animates near the
   caret or reading position.
-- Ambient loops pause when hidden, occluded, or in low-power mode; no
-  timers or redraws while nothing changes.
+- Intermediate frames preserve legibility. Reversing or interrupting the
+  action keeps the latest data, input and focus. See the
+  [motion review](process.md#review-motion).
+- No decorative work while idle, hidden or occluded. Avoid redraws when
+  the displayed value is unchanged.
 - Loading indicators wait out short delays; skeletons only for page or
   panel loads.
 
@@ -117,7 +123,8 @@ big mistake; it is many small inconsistencies.
   an override (see Patterns › Appearance).
 
 ### Copy
-- Buttons start with a verb and name the outcome ("继续对话", "移入历史").
+- Action labels name the outcome with a verb ("继续对话", "移入历史").
+  Follow the [control choices](patterns.md#choosing-controls) for icons.
 - One term per concept; no internal jargon in the UI.
 - Warm or playful copy that states a fact ("3 done today", "all done")
   uses the right data semantic; check what the count actually counts.

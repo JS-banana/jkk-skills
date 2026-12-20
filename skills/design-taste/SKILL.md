@@ -1,143 +1,103 @@
 ---
 name: design-taste
 description: >
-  Raise the visual and interaction quality of a product UI (desktop,
-  mobile, web app, or marketing page) so it feels crafted, calm, and
-  native. Use when building, changing, or reviewing screens, components,
-  themes, or motion, including feedback on how a UI looks or feels, such
-  as "做得好看点", "看着有点挤", "加点动效", or "界面评审". Not for
-  Markdown-to-HTML pages (to-html), diagrams (to-excalidraw), article
-  images (article-visuals, to-illustration), README layout
-  (write-readme), naming, or copy-only work.
+  Design, review, and refine product interfaces on desktop, mobile, and web.
+  Use for UI feel, reference comparisons, visual mockups, product icons in
+  context, themes, states, and motion ("不够精致", "参考这个应用", "动效").
+  Excludes naming alone (give-name), copy, README layout, Markdown conversion,
+  article illustrations, and standalone diagrams.
 license: MIT
 ---
 
 # Design Taste
 
-Taste is **consistent meaning, restraint, and finished edges**, built on the
-platform instead of against it. This skill sets a quality floor for any UI
-work and a repeatable path to a distinctive result.
+Start with what people need to see or do. Make that easy to recognize in
+the real interface, remove competing signals, and give the product one
+distinctive detail worth remembering.
 
-## Three Layers of Rules
+## Choose the work
 
-Know which layer a rule belongs to before applying or arguing it:
+| Request | Scope and reading |
+| --- | --- |
+| Review or diagnosis | Stay read-only. Inspect the affected states and their implementation where available. Use the [quality bar](references/quality-bar.md). |
+| Small fix | Check the matching [pattern](references/patterns.md), keep the existing system, and verify the changed state. Skip a design round for a clear correction. |
+| New UI, redesign, or “make it feel better” | Use the [process](references/process.md) to study references and compare alternatives. Use [foundations](references/foundations.md) where the product lacks a system. |
+| Icon, character, or visual direction | Compare [directions in context](references/process.md#directions-and-mockups). Use the owner's taste and the smallest placement. |
+| Animation or changing data | Read [motion design](references/foundations.md#motion) and [inspect the transition](references/process.md#review-motion). |
+| Design handoff | Update the project's [design record](references/design-record.md) within scope. Separate approved decisions, open proposals and implementation evidence. |
 
-1. **Floor**: standards and correctness, in the hard checks of
-   [Quality bar](references/quality-bar.md). Never traded away.
-2. **Defaults**: this skill's taste, in the principles below,
-   [Foundations](references/foundations.md), and
-   [Patterns](references/patterns.md). Deviate when the product has a
-   reason, and state the reason.
-3. **Project**: the project's [design record](references/design-record.md):
-   character, references, signal map, settled decisions, corrections. It
-   overrides the defaults, and it is how a preference stated once is never
-   restated.
+A mockup request authorizes a preview. Keep it separate from the product
+until implementation is requested. When a build is already authorized,
+continue through routine choices. Ask before creating a new design record,
+using an external image service, or seeking an independent agent review
+unless the user already authorized that step. Follow the user's instructions
+for commits and publication.
 
-A choice made for one product belongs in that product's record, not in
-this skill.
+## How to decide
 
-## Scope and Consent
+- **Floor.** Apply the hard checks in the quality bar for correctness,
+  access and legibility. Report a conflict instead of silently breaking one.
+- **Project.** Read the existing design record or agreed plan first,
+  including rejected choices and their reasons. Keep preferences scoped to
+  this product unless the owner explicitly generalizes them.
+- **Defaults.** Use this skill's defaults for gaps. Use native components,
+  existing tokens and platform conventions. Explain a consequential
+  departure in terms of the user's task.
 
-Reviews and audits are read-only; edit only when asked. Ask before creating
-a design record, generating images through an outside service, or sending
-material to another agent for a second opinion. Commits and publishing
-follow the user's instructions.
+## Working method
 
-Read only what the task needs: a small fix needs the screen, its code, the
-design record, and the quality bar. Foundations is for tokens, themes, and
-new projects; Patterns for a specific surface; [Process](references/process.md)
-for redesigns, mockups, second opinions, and capture commands.
+1. **Look first.** Inspect the running screen, captures or a render with
+   realistic fixtures. Check which version the user actually sees. When
+   they point to a product, follow the same action there and identify the
+   specific relationship worth adopting. Label a code-only diagnosis as
+   provisional.
+2. **Explain the cause.** For each complaint, connect what is visible to
+   the cost to the user and a target state. Compare a “small” label with
+   its icon, surrounding space and neighbors. A point size alone cannot
+   settle how it feels. Check similar surfaces for the same cause.
+3. **Subtract before styling.** Identify the main reading or action,
+   what someone needs next, and what can move to details. Remove redundant
+   controls, repeated values and decorative containers. Preserve units,
+   status, scope and consequences. Use the
+   [control choices](references/patterns.md#choosing-controls) across the flow.
+4. **Resolve real choices.** For an open direction, show two or three
+   materially different options at comparable scale and recommend one.
+   If a direction is settled, refine it. Handle alignment, contrast and
+   consistency directly. Surface at most five consequential decisions.
+5. **Apply the design consistently.** Carry the choice through related screens,
+   compact layouts, themes and transitions. Reuse shared roles and
+   components. Avoid a styling dependency for a local change.
+6. **Verify and hand off.** Check the changed path at the sizes and in the
+   states that stress it. Compare with the accepted reference. Report what
+   was proposed, rendered, exercised or left unverified. Keep editable
+   sources for iterations and record the reason for accepted decisions.
 
-## Working Method
+## Taste defaults
 
-1. **Load the project's taste.** Read the design record if it exists,
-   including its No-Go list: never re-propose what the owner already tried
-   and reverted. If there is no record and the work is more than a one-off
-   fix, offer to create one. Then look at the real interface (running app,
-   screenshots, or offscreen renders) and the code that draws it. Never
-   design from memory of code.
-2. **Diagnose causes, not symptoms.** Sort findings into *semantics* (one
-   signal, one meaning), *information* (what earns space), *system fit*
-   (platform conventions, tokens, materials), and *finish* (states,
-   alignment, copy), each with evidence. Twenty symptoms usually share
-   three causes; fix the causes, and still answer every point the user
-   raised with its cause and target.
-   - A complaint about feel ("looks small", "empty", "crowded", "sharp",
-     "stiff") is about relationships, not absolute values. Measure the
-     element against its neighbors, its container, and the space around
-     it, and answer with an A/B capture, not a number that says it is fine.
-   - Before fixing one surface, list every surface of the same kind (all
-     empty states, all panels, all selected states, every surface a theme
-     should reach) and fix the class in one pass.
-3. **Repair the foundation before decorating.** Route type, spacing,
-   radius, color, elevation, and motion through tokens. Prefer native
-   controls and system materials so the product inherits platform polish;
-   spend personality on accent, imagery, and one signature surface.
-   *New project*: start from the platform's components or one mature
-   component system, choose one accent and the signature surface, and give
-   a marketing page at most one display face.
-4. **Ask only real taste questions.** Contrast, alignment, consistency, and
-   states have right answers; just fix them. For direction (identity,
-   layout metaphor, character), offer two or three distinct options with a
-   recommendation, shown visually when the change is visual. At most five
-   decisions reach the user.
-5. **Build through the system.** Tokens and shared components, not one-off
-   values; no styling dependency the stack does not already use. Keep
-   accepted decisions intact.
-6. **Verify by looking.** Capture both themes, narrow and wide sizes, and
-   every state (empty, loading, error, finished, long text, zero, huge
-   numbers, unknown), then run the quality bar. For motion, capture
-   intermediate frames and confirm idle UI is still and idle cost is near
-   zero. Show before and after as 1:1 crops of what changed; when a slice
-   changes nothing visible (a refactor, a contrast fix), say so before the
-   user looks. For large changes, offer an independent post-build review
-   ([Process](references/process.md#4-second-opinion)).
-7. **Record.** Write new decisions and the user's corrections into the
-   design record, and update any spec they overturn.
-
-## Taste Defaults
-
-- **Every element earns its place.** It informs, enables an action, or
-  orients; otherwise remove it. Subtract before adding.
-- **One signal, one meaning.** Each color, glow, weight, and motion means
-  one thing product-wide; selection, activity, unread, and attention never
-  share a signal.
-- **Hierarchy before boxes.** Separate with size, weight, contrast, and
-  space before borders; fills group more quietly than outlines.
-- **Color is for meaning.** Neutral base, one accent, semantic status
-  colors; each theme tuned on its own.
-- **Optical, not mathematical, balance.** Size and align by visual weight;
-  a parent never reads lighter than its child.
-- **Calm by default, alive on change.** Motion marks transitions and
-  feedback; idle UI is still and nothing moves where the user reads.
-- **Finish the edges.** No dead ends, blank voids, or bare placeholders;
-  every end state says what happened and what to do next.
-- **Belong to the platform.** Windows, navigation, settings, keyboard, and
-  focus behave the way the platform's users expect.
-- **Stable geometry.** Changing values have reserved space; nothing jumps.
-- **Earned personality.** Characters and brand moments derive from the
-  brand, reflect real state, and stay out of the way of work.
-- **Not the generic default.** Before styling, name the product's
-  character; if the result could be any product's template, it is not done.
-
-## Evidence and Restraint
-
-Check platform API availability against SDK headers or official docs before
-recommending it. Extract transferable traits from references; never copy
-proprietary designs, characters, or assets. Use synthetic data in mockups
-and anything sent outside. Concept images show direction; the written spec
-and design record are the source of truth.
+- Separate selection, activity, attention and focus. Use one accent and
+  purposeful status colors. Give each theme its own legible values.
+- Establish hierarchy with type, alignment and breathing room before
+  adding borders. Balance visual weight across icons and text.
+- Reserve space for changing readings. Keep controls and the reading
+  position stable during refresh, loading, failure and recovery.
+- Tie motion to actions and real changes. Idle screens stay still.
+- Start with the platform's windows, navigation, focus behavior, menus
+  and shortcuts. For native Mac preview mechanics use `native-mac-app`
+  when available.
+- Spend personality on a signature surface, meaningful illustration or
+  brand gesture. A marketing page rarely needs more than one display face.
+  Check empty, error and finished states as carefully as the main screen.
 
 ## Delivery
 
-For reviews: root causes with evidence, then fixes in order (blockers,
-quick wins that delete or unify, structural work, delight), each user point
-answered, then the few decisions the user must make with a recommendation.
-For builds: what changed, which captures and states were checked, and what
-remains unverified.
+In a review, prioritize blockers, simple removals, structural changes and
+polish. Address every point raised. For a visual change show comparable
+before and after crops when available. For a build, name the exercised
+states, remaining gaps and evidence. For a large change, offer an
+[optional independent review](references/process.md#second-opinion).
 
-Check color pairs with the bundled script (path relative to this skill's
-directory); it exits 1 when any pair misses the threshold:
+Run the bundled contrast check from this skill's directory. It exits 1
+when a pair misses the threshold.
 
 ```bash
 python3 scripts/contrast.py "#5f5f64" "#ffffff"           # text, 4.5:1

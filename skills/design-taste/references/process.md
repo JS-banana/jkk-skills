@@ -1,169 +1,201 @@
-# Process
+# From a reference to a working interface
 
-How to go from "it looks a bit off" to an agreed, built design. Scale it to
-the change: a spacing fix needs Diagnose and the quality bar; a redesign
-uses all of it.
+Choose the parts that answer the current question. A correction with a
+clear target can go straight from diagnosis to verification. Keep a
+review read-only and use existing evidence before asking for new captures.
 
-## 1. Diagnose
+## Diagnose
 
-1. **Capture** every affected screen as it really renders (see
-   [Capture](#capture)) and read the code that draws it.
-2. **Inventory** the visible elements: sizes, colors, weights, borders,
-   states. Note duplicates and anything without a job.
-3. **Classify** each finding as semantics, information, system fit, or
-   finish, with evidence (file:line or screen region) and user impact.
-4. **Map the user's points.** Every issue the user raised gets its root
-   cause and the target state; none disappears into a summary.
-5. **Prioritize**: blockers; quick wins that delete or unify; foundation and
-   structure (tokens, layout, the signature surface); requested features;
-   delight.
+- Identify the user's primary task and the surface where they most often
+  perform it. For a redesign, write a short working brief covering the
+  intended character, an unwanted feel, constraints, reference traits and
+  the one surface that should carry the identity.
+- Observe the current flow. Include the state before and after an action,
+  such as opening a detail pane while data refreshes. Look at the matching
+  component and its callers. Record the version or build if the installed
+  product and source differ.
+- Classify each symptom by meaning, information priority, platform fit or
+  finish. Tie it to evidence such as a screen region or source location.
+  Group repeated causes and keep each user concern traceable to a fix.
 
-## 2. Brief
+## Study a reference
 
-Before exploring, write five lines, then store the stable parts in the
-[design record](design-record.md):
+Use the product the owner pointed to first. For an open-ended design,
+use a relevant mature product or a platform example when it clarifies a
+decision. A long competitor survey rarely helps a small change.
 
-- Personality in three adjectives, plus one anti-reference.
-- Primary user and their main job.
-- References the user admires.
-- Hard constraints: platform, performance, accessibility, brand mark.
-- The one surface that should become the signature.
+1. Match the task, layout width and information density. Inspect the live
+   flow when authorized and available. Compare the initial view, one
+   meaningful action and its result. Check what disappears when space
+   shrinks. Keep existing accounts and settings intact, stop before
+   authorization or destructive actions, and restore temporary navigation.
+2. If direct inspection is unavailable, use supplied media or first-party
+   examples. Label what these show. A still cannot establish motion, and a
+   visible login button cannot establish the authentication mechanism.
+3. Convert observations into decisions. Name the visible trait, the problem
+   it solves here, what to adapt or omit, and the test that would prove
+   the change helps. Borrow principles. Do not copy proprietary assets,
+   recognizable characters or a whole screen.
+4. Keep captures local and limited to the relevant area. Use synthetic
+   content for proposals and external reviews. Remove private data from
+   anything shared.
 
-From each reference extract transferable traits (grouping, row anatomy,
-control choice, spacing rhythm, materials, motion, copy tone), never assets.
-Crop reference screenshots to the relevant panel.
+For example, an inspector may free the list from row-level action buttons.
+Test whether users can still find the action, whether the list reflows
+without moving the selected row out of view, and whether closing the
+inspector restores focus. A narrow layout may need a detail screen instead.
 
-## 3. Directions and Mockups
+## Reduce the interface
 
-Mock up only when the decision is visual: identity, layout metaphor,
-character, theme. Consistency fixes need no mockups.
+Walk the path once as a new user and once as a frequent user. For each
+element ask what would become harder if it disappeared.
 
-- **Code prototypes** (HTML/CSS, SwiftUI previews, the app's own snapshot
-  mode) rendered to PNG are accurate for layout and text. Prefer them.
-- **Concept images** from an image model are fast for direction and
-  character but not pixel-accurate. Generating them costs money and sends
-  material to an outside service, so ask the user first. Another local
-  agent CLI is reached through `$agent-dispatch`, which the user invokes.
+- **Keep** the main value or action and the context needed to interpret it.
+  Check units, period, account, freshness and errors where relevant.
+- **Combine** repeated titles, duplicate reading panels and controls that
+  lead to the same result. Try one aligned group before giving each number
+  its own card.
+- **Reveal on demand** secondary settings, help and infrequent commands.
+  Keep a discoverable route for touch, keyboard and assistive technology.
+  Use [control choices](patterns.md#choosing-controls) to decide between an
+  icon, a labeled action, an interactive row and a menu.
+- **Test what remains.** Hide the explanations and try the primary task.
+  If the scope, consequence or route is now unclear, restore the smallest
+  useful label. Check first use, narrow width, long labels and changed data.
 
-Concept image brief:
+## Directions and mockups
 
+Pick the lightest artifact that can resolve the decision.
+
+| Decision | Useful evidence |
+| --- | --- |
+| Spacing, text or color | Matched crops at actual size, with a wider view for context |
+| Navigation or disclosure | A short path through open, closed and constrained layouts with identical fixture data |
+| Identity | Distinct silhouettes at their smallest size, then color and material in their actual placements |
+| Timing or continuity | A playable transition with a clearly visible trigger and settled state |
+| Native behavior | Exercise the isolated development app on the target platform |
+
+For brand work, the owner's favorite object or animal can be a starting
+point. A mark need not depict the feature list. If the name is open,
+coordinate with `give-name` when available. Vary silhouette, posture or
+expression before comparing finishes. Contrast the small monochrome mark
+with the full-color version beside real neighboring content. Once chosen,
+record which details must survive simplification. Compare static poses in
+light and dark before introducing motion. Animate only states the product
+actually has.
+
+Prefer the project's own preview path for product UI. A separate HTML,
+SwiftUI or native drawing prototype can test a direction before building
+it. Check the output yourself. Explain any departures from the intended
+behavior, including simulated controls and links that only change pages.
+A working renderer is evidence for its own output.
+
+For authorized image generation, include these details in the brief.
+
+- The asset, intended size, context, fixture content and output location.
+- Each reference's role, such as palette, silhouette or style. Pass the
+  approved image to later iterations when consistency matters.
+- The distinguishing features, legibility requirements and exclusions.
+  Use short, large UI text in concept images. Check the result against
+  those requirements and correct a named defect before retrying.
+- The requested variants and any agreed limit on generation. Return the
+  useful candidates with the trade-off and a recommendation.
+
+## Review motion
+
+Describe the trigger, what moves, what stays anchored, the order of
+changes, and the final state. Use the project's timing roles or the
+[motion defaults](foundations.md#motion). For example, when a bar becomes
+a ring beside a label, make room before revealing the ring. On the way
+back, hide the ring before reclaiming the space.
+
+1. Watch at normal speed. Does feedback start promptly? Can the next
+   action begin without waiting? A preview movie can settle the intended
+   feel. Record the implemented interaction separately for acceptance.
+2. Inspect the first response, intermediate frames where elements share
+   space, and the settled state. Step through the original frames around
+   the risky instant. Look for overlaps, duplicated labels, clipped
+   content, transient zeroes, focus jumps and a one-frame flash.
+3. Reverse or interrupt the action midway, repeat it quickly, and let an
+   update arrive while the view closes. Confirm the latest valid state
+   wins and input, selection and scroll position survive as intended.
+4. Replay the same path with reduced motion. Check that the final state
+   and accessible feedback are equivalent. Verify that idle, hidden and
+   resumed views perform only necessary work. A simulated preference or
+   an offscreen render cannot establish real idle cost.
+
+### Inspect a recording
+
+When Python 3 and FFmpeg with `-fps_mode` are available, run the bundled
+[frame extractor](../scripts/motion-frames.py) from the skill directory
+on a trusted local clip. Choose a short
+interval in seconds around the change and a **new** output directory.
+The optional crop uses source pixels in width:height:left:top order.
+Check the rectangle against the recording first.
+
+```sh
+python3 scripts/motion-frames.py clip.mov frames --start 1.2 --duration 0.30 --crop 320:180:40:80
 ```
-Goal: concept images of <product> for the owner to choose a direction.
-Concepts only, no product code.
-Rules: write only in <out dir>; synthetic data only (<names to use>); do
-not recreate existing characters, brands, or games; short, large UI text;
-<platform> look; aspect <16:10>; check each image against its MUST items
-and regenerate at most twice; at most <N> generations in total.
-References: <file> for <what to take: layout | palette | character>; do
-not copy anything else from it.
-Design language: <roles + hex>, <type>, <radius>, <grid>; <signal map>.
-Deliverables (fixed names):
- 01-<name>.png: <content>. MUST: <checkable items>.
-Final answer: one line per file; failed MUSTs and why; your recommendation
-in three lines or fewer.
-```
 
-- Once a direction is approved, pass the approved image as the reference
-  for the next ones so the set stays one family.
-- For characters: a sheet of directions by states (idle, working, needs
-  you, done, resting) with a 24px sample, then the chosen one in context.
-- Review every image before showing it, and say where it departs from the
-  spec ("the header is drawn taller than the real one").
+Read the numbered sheets left to right, top to bottom. Inspect suspicious
+`frame-*.png` files at 1:1. The command preserves the decoded frame
+sequence in the interval, with no fixed-rate resampling. Frame numbers
+are local to the extraction. For timing, use the original recording,
+especially with variable frame rates. If the clip lacks the transition,
+record it again. Without FFmpeg, step through the video in a player.
 
-## 4. Second Opinion
+## Second opinion
 
-For large or taste-heavy changes, an independent view is worth it. Ask the
-user first; dispatch through `$agent-dispatch`, which handles sealing your
-own draft before others answer and sending identical input to each.
+Use a second agent only with permission. When requested and available,
+`agent-dispatch` can keep the initial judgment independent. Supply the
+same user questions, constraints, current facts, exact files and synthetic
+captures to each reviewer. Withhold your own conclusions.
 
-What is specific to design:
+- For a direction, ask what to preserve, which trade-offs matter, the
+  leading issues and one assumption to challenge. Compare differing
+  recommendations against the same measurements and task.
+- For implementation, give the diff range, accepted design, invariants
+  and completed checks. Request coverage by location and rank remaining
+  findings by harm. Verify them in code and on screen. Recheck only what
+  changed and explain unresolved disagreements.
 
-- **Fact pack**: product and boundaries, hard constraints, current facts
-  including those the images do not show, the user's questions, and exact
-  image file names (some agents cannot list directories). No conclusions of
-  your own, no real user data.
-- **Ask for**: the one thing to keep; positions with their costs; two or
-  three alternatives for the key choice; the top three issues; one place
-  where the user's idea deserves pushback; what only the user can decide.
-- **Reconcile** in a table: source, adopted / partly / rejected, reason.
-  Settle disputes with measurement ("the header is 28pt, not 44"), not
-  authority.
+## Decide and implement
 
-After a large build, a read-only review of the diff against the plan
-catches what the builder's own captures miss: motion that still moves
-under reduced motion, layout math off by an inset, copy whose numbers
-count the wrong thing, contrast on tinted fills.
+Use the [design record](design-record.md) for accepted decisions and
+the existing project plan for execution. Proceed in small runnable
+slices. Include foundations with a visible improvement when possible.
+Explain invisible changes before the user tries them.
 
-- **Give**: the diff range, the plan files, the invariants that must not
-  break (save and dismiss rules, data rules), and what was verified in
-  the running app.
-- **Ask for**: a coverage table (each plan item done / partial / not
-  done, with locations), then findings ranked by severity, each with how
-  it happens, what else shares it, and a suggested fix.
-- **Close**: verify each finding in code before fixing it; findings left
-  unfixed go to the user with a reason; a second round reviews only the
-  fix diff.
+Check each affected state against the [quality bar](quality-bar.md).
+Compare the same fixture at the same scale, theme and width. For a
+redesign, include light and dark, narrow and wide, and representative
+failure and overflow cases. Add contrast and keyboard checks and the
+motion review when relevant. Show the difference and label anything
+unverified. Avoid changing machine-wide preferences without consent.
 
-## 5. Decide and Record
+## Capture
 
-Present at most five decisions, each with options, a recommendation, and
-the trade-off in one line. Anything with an objective answer is already
-decided.
+Use the available, permitted tools. If automation takes the foreground,
+warn the user. Choose a fresh output path and verify that the result
+shows the intended window, state and time interval.
 
-Record outcomes in the design record and wherever the project tracks work:
-decisions with reasons, specs they overturn, compressed mockups (JPEG about
-q82, under ~200KB each), and the implementation plan. Keep raw drafts and
-prompts local unless the project wants them.
-
-## 6. Implement and Verify
-
-Slice work so each slice can be tried alone, usually: quick wins → states →
-settings → tokens and theming → the signature surface → delight. For a
-signature surface (mascot, hero), approve a static sheet at real sizes on
-both themes before animating. A slice the user cannot see (shared tokens,
-motion levels, a contrast fix) either ships with the first visible change
-or is announced as invisible before the user tries a build.
-
-Each slice ships with captures of both themes at narrow and wide sizes, the
-relevant states, a quality-bar pass, contrast checks, keyboard checks, idle
-cost for anything animated, and a short list of things for the user to try.
-
-- **Comparisons**: before and after side by side, cropped to the changed
-  element at 1:1. A downscaled full window hides a 20% color shift or a
-  4pt change, and the user will say they see no difference.
-- **Rarely used system settings** (reduced motion, increased contrast):
-  route their handling through one place, review that no view bypasses
-  it, and report the live look as unverified, unless capturing it costs
-  little (web emulation, a simulator toggle). Changing a setting for the
-  whole machine needs the user's consent.
-
-### Capture
-
-- **Web**: Playwright. `page.setViewportSize()` for widths;
+- **Web.** With Playwright use `page.setViewportSize()`,
   `page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce',
-  contrast: 'more' })`; `page.screenshot({ path, fullPage: true })`.
-- **SwiftUI**: `ImageRenderer` or the app's snapshot mode for offscreen
-  renders; set `.environment(\.colorScheme, .dark)` and
-  `.dynamicTypeSize(...)` per capture.
-- **iOS Simulator**: `xcrun simctl ui booted appearance dark`,
-  `xcrun simctl ui booted increase_contrast enabled`,
-  `xcrun simctl io booted screenshot out.png`.
-- **Android**: `adb shell cmd uimode night yes`,
-  `adb shell settings put system font_scale 1.3`,
-  `adb exec-out screencap -p > out.png`.
-- **macOS native apps**: run an isolated build against a separate data
-  store seeded with synthetic items, and pass appearance through launch
-  arguments rather than writing the user's preferences. Capture a window
-  with `screencapture -l <windowID>` (look up the ID by process and
-  window title; `-o` drops the shadow). For motion, record it with
-  `screencapture -v -V 2 -l <windowID> clip.mov` and extract frames
-  (`ffmpeg -i clip.mov -vf fps=30 f%03d.png`), or take a burst of stills
-  when the screen may go static, since a static screen emits no frames. Drive the UI through
-  accessibility actions, and post real mouse events (CGEvent) when the
-  behavior depends on clicks, hovers, or drags: System Events
-  `click at` is an accessibility press, not a click. Watch for an input
-  method turning typed Latin letters into candidates (type digits),
-  Stage Manager taking the window away, and a recording that silently
-  keeps an old file because `screencapture` will not overwrite it. Warn the user that automation takes the foreground.
-- **Desktop apps without automation**: ask the user for screenshots of the
-  named states rather than describing them from code.
+  contrast: 'more' })`, and `page.screenshot({ path, fullPage: true })`.
+- **SwiftUI.** Render supported content using `ImageRenderer` or the app's
+  snapshot mode. Set the color scheme per preview and vary Dynamic Type
+  where supported.
+- **iOS Simulator.** Use `xcrun simctl ui booted appearance dark`,
+  `xcrun simctl ui booted increase_contrast enabled`, and
+  `xcrun simctl io booted screenshot out.png` in an isolated simulator.
+  Restore changed preferences.
+- **Android.** Use `adb shell cmd uimode night yes` and
+  `adb exec-out screencap -p > out.png` on an authorized test device.
+  Restore changed preferences.
+- **Native Mac.** Use `native-mac-app` verification guidance when
+  available. Capture an isolated development window with fixture data.
+  Use the actual pointer path for hover or drag. An accessibility press
+  cannot establish pointer behavior. Check the focused window, Stage
+  Manager and input method if a capture or typed value looks wrong.
+- **When blocked.** Use existing captures or ask for the specific missing
+  state. State which decisions the available evidence can support.

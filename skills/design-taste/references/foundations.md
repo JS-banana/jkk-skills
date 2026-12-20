@@ -143,8 +143,16 @@ Prefer fills and spacing to shadows; shadows are for floating layers.
   inside the motion levels, so transitions (slide, move) and matched
   geometry degrade too. Layout changes complete instantly; in-place
   changes may keep a short fade.
-- **Ambient loops**: cap their frame rate; the pause rules are in the
-  quality bar.
+- **Continuity.** Identify the stable anchor before moving anything.
+  Keep the target and focus reachable. Make space before inserting content,
+  reverse the sequence on dismissal and accept new input mid-transition.
+- **Live values.** Only interpolate comparable measurements of the same
+  item. On a reset, account switch or missing sample, show the new state
+  directly. Keep fast digits steady and advance visible charts only as
+  samples arrive. Never animate through invented readings.
+- **Idle.** Stop at the resting state. If a task genuinely needs an ongoing
+  indicator, bound its work to visible activity and respect low-power mode.
+  [Review the transition](process.md#review-motion) on the actual path.
 
 ## Implementation Starters
 

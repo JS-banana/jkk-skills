@@ -5,16 +5,31 @@ usually goes wrong. They are defaults, not law; the project's design record
 wins, and a deviation needs a stated reason. Signal rules (selection, hover,
 focus, dimming) live in [Foundations](foundations.md#state-signals).
 
+## Choosing controls
+
+Start with the task and what the user can recognize at a glance.
+
+| Situation | Prefer | Check |
+| --- | --- | --- |
+| Familiar, frequent command in a clear scope | A platform symbol such as Add in a collection toolbar | Can someone predict what it adds without hovering? |
+| The row and a button both open the same detail | One activatable row with a disclosure cue | Preserve keyboard activation and a way back. Keep separate row actions independent. |
+| Infrequent commands on one item | A More menu on that item, with short verb labels | Keep the target unambiguous and the menu available to keyboard and touch users. |
+| A visual choice such as list density | A small sample of the result inside each option | Show the selected state and give each sample a meaningful accessible name. |
+| Unknown action, competing scopes, permission, payment or deletion | A visible label naming the action and object | Show the target, consequence and recovery path before commitment. |
+
+Keep the glyph optically balanced and its hit area large enough. Supply
+an accessible action name and a tooltip with any shortcut on pointer
+platforms. Never make a tooltip the only way to learn a consequence.
+If two refresh actions affect different data, distinguish them by placement
+and name or move one into its own scope.
+
 ## App Chrome (title bar / toolbar / header)
 
-- Left: where am I, as a breadcrumb such as "project › branch › item"
-  with the full path in its menu. Center: the one piece of live context
-  for the current item. Right: a few global actions.
-- Do not repeat what the sidebar shows, and do not mix icon-only and text
-  buttons in one group. Icon-only buttons carry a tooltip and an accessible
-  name.
-- Give live values a fixed width. As the window narrows, collapse the least
-  important parts first.
+- Use the platform's toolbar layout. Keep the current location visible,
+  add live context only when useful and group commands by scope.
+- Keep one presentation style within a group. Reserve width for live
+  values and collapse secondary actions first as the window narrows.
+  Check focus and loading feedback after the group collapses.
 
 ## Sidebar and Navigation
 
@@ -26,10 +41,10 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
 - Decorative lines (tree connectors, rails) carry state or stay hairline
   neutral.
 - A parent level reads at least as strong as its children.
-- Each control appears once; global controls (settings, help) sit together.
-- Drawing selection yourself (to follow a theme, or to slide the
-  highlight between rows) drops the native list's arrow-key navigation:
-  restore it, or state the trade-off.
+- Keep global controls in predictable positions. Changing the number of
+  lines in a nearby status message must not push Settings up or down.
+- Prefer native selection. If drawing it yourself, preserve keyboard
+  navigation, focus and the accessible selection state.
 - Sidebar size reads against the content beside it: weigh row text,
   icon, and row height against the page title and the sidebar's width,
   not against the system default alone.
@@ -73,9 +88,10 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
 - **iOS and Android**: an in-app settings screen of grouped rows.
 - **Web**: a settings route; left navigation for several groups, a content
   column around 640–720px (convention).
-- Everywhere: each row has a title, a one-line description, and its
-  control at the trailing edge. A segmented control or radio group for two
-  to five options, a switch for booleans, a stepper or field for numbers.
+- Give each row a clear label and a trailing control. Add a description
+  only for a non-obvious effect, dependency or trade-off. Use segments
+  or radio buttons for a few choices, switches for booleans and a stepper
+  or field for numbers.
   Item editors (accounts, presets) get their own page, apart from global
   toggles. Never duplicate a system-wide setting.
 - Apply immediately, validate inline, and confirm only destructive changes.
@@ -123,10 +139,14 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
 - Each number has one semantic everywhere: if a budget shows "remaining" in
   one place, it never shows "used" in another. Pick the one users reason
   in, and record it.
-- Show the tightest limit first; reveal the rest on hover or in detail.
-- Threshold colors mark the approach to a limit; pair them with the number.
-- Hide unknown or expired values, and say in the detail view when they were
-  last observed.
+- Keep pinned readings and their periods stable. Without a chosen order,
+  surface a limiting value when it changes the user's next action.
+- Pair threshold colors with a number and an additional cue. Mark a stale
+  value with its observation time. Never silently substitute a different
+  period, account or zero for a missing value.
+- Use digits for exact readings, aligned bars for comparison and short
+  trends for change over time. A ring needs a readable value and scope.
+  Show units and distinguish estimates from actual amounts.
 
 ## Empty, Loading, Error, Finished
 
@@ -181,7 +201,8 @@ focus, dimming) live in [Foundations](foundations.md#state-signals).
 
 ## Characters and Mascots
 
-- Derive the character from the brand mark; it must read at 24–48pt on both
-  themes and map its states to real data.
-- Still when idle, never over content or near the user's caret, and
-  optional, with hide and motion toggles that honor reduced motion.
+- Preserve the chosen silhouette and expression in the smallest placement.
+  Check both themes and any monochrome treatment in context.
+- A brief response to an action may carry personality. Keep the resting
+  pose still and clear of content and the caret. Honor reduced motion and
+  make an optional companion easy to hide.
