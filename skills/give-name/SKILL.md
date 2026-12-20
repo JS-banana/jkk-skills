@@ -3,45 +3,47 @@ name: give-name
 description: >
   Deliberate naming for companies, brands, products, services, projects,
   repositories, packages, websites, communities, publications, events, and
-  naming systems. Use when creating names, expanding naming directions,
-  comparing or validating candidates, developing Chinese/English counterparts,
-  or explaining a chosen name. Not for routine code identifiers such as local
-  variables or database columns.
+  naming systems. Use to create or change a name, explore abstract naming
+  directions, name something from a favorite image, object, mascot, or logo,
+  compare or validate candidates, develop Chinese/English counterparts, or
+  explain a chosen name. Excludes logo production and routine code identifiers.
 license: MIT
 ---
 
 # Give Name
 
-Give a thing a name it can grow into. Treat naming as a decision, not a word
-dump: understand the subject, explore distinct territories, separate generation
-from evaluation, and verify reality before recommending a winner.
+Give a thing a name it can grow into. Start with what should endure. A name can
+describe the work, evoke how it feels, or simply come from an image the owner
+loves. Explore distinct directions, then test the names before recommending one.
 
 ## Load Rules
 
-- For a full naming run, read `references/creative-territories.md` and
-  `references/evaluation.md`.
-- For comparing existing candidates, read `references/evaluation.md`; also read
-  `references/clearance.md` when the name will be public or long-lived.
-- For a public, discoverable, or commercial name, read
-  `references/clearance.md` before making a final recommendation.
-- For Chinese/English counterparts or any cross-language work, read
-  `references/cross-language.md`.
 - For a tiny internal codename, use this file only unless the user asks for
   research or validation.
+- For new directions or names, read
+  [Creative Territories](references/creative-territories.md).
+- For a full run, comparison, or validation, read
+  [Evaluation](references/evaluation.md).
+- For validation and before recommending public, long-lived, or commercial
+  names, read [Clearance](references/clearance.md).
+- For any cross-language work, read
+  [Cross-Language Naming](references/cross-language.md).
 
 ## Choose the Branch
 
-- **Create**: run the complete workflow from Brief through recommendation.
-- **Expand**: preserve the existing Brief, open new Territories, and stop at a
-  fresh longlist unless the user also asks to choose.
-- **Compare**: normalize the same evidence for every candidate, screen, and make
-  the tradeoffs explicit.
-- **Validate**: investigate one candidate's provenance, pronunciation,
-  collisions, and relevant namespaces without inventing alternatives.
-- **System**: design a naming family only after the parent identity and member
-  roles are clear.
-- **Explain**: verify provenance first, then write the origin story, tagline, or
-  README copy for a name that has already been selected.
+- **Create** names from a Brief through to a recommendation.
+- **Expand** an initial idea or an existing Brief. If the user is choosing
+  imagery or mood, offer a few distinct directions and stop there. If they
+  want more names, return a fresh longlist within the directions still in play.
+- **Compare** the supplied candidates using the same evidence and criteria.
+  Explain the tradeoffs.
+- **Validate** one candidate's provenance, pronunciation, collisions, and
+  relevant namespaces. Keep comparisons and validation to the supplied names
+  unless the user requests alternatives.
+- **System** work starts once the parent identity and member roles are clear.
+  Design a naming family around them.
+- **Explain** a selected name in an origin story, tagline, or README copy
+  after verifying provenance.
 
 ## Workflow
 
@@ -51,38 +53,44 @@ from evaluation, and verify reality before recommending a winner.
    - State the positioning or job in one sentence, the desired and rejected
      feelings, target languages/markets, existing parent names, and hard
      constraints such as package syntax, domain needs, length, or legal scope.
+   - For a rename, distinguish what still fits from what the old name gets
+     wrong. Separate the enduring experience from features likely to change.
+     A subtitle or short description can carry the current feature list.
    - Rank the three criteria that matter most for this subject. Infer from
      available project evidence; ask only for an unknown that would reverse the
      direction.
    - Completion: the subject, audience, context, stakes, top criteria, and hard
      constraints are explicit, with consequential assumptions labeled.
 
-2. Map the Landscape when the name is public or the user asks for research.
+2. Map the Landscape for public name generation or requested research.
    - Use live research to find category patterns, close competitors, crowded
      word families, and conventions worth following or breaking.
    - Treat competitor names as boundary evidence, never as a style template.
-   - Completion: the exploration zones and avoid zones are clear before names
-     are generated.
+   - A conversation about visual taste alone can stay with the user's
+     preferences. Resume research when forming public name candidates.
 
 3. Open Territories.
-   - Read `references/creative-territories.md`.
-   - Build 4-7 semantically distinct Territories for a public or deep naming
-     task; use fewer for a lightweight internal name.
-   - Tie every Territory to the Brief and give it a different image world or
-     construction strategy. A synonym list is one Territory, not many.
-   - Completion: each Territory states its promise, imagery, construction
-     moves, and failure mode, and none duplicates another.
+   - When the user dislikes literal names, expects the scope to grow, or
+     already likes a motif, consider
+     [starting from an image](references/creative-territories.md#start-with-an-image).
+     A chosen image can inspire several ways of naming the same thing.
+   - For a broad public search, explore 4-7 distinct Territories internally.
+     Narrow the search when the user has already picked a direction. Honor
+     a specific motif without asking the user to choose it again.
+   - Keep each direction distinct in imagery, feeling, or construction.
+     Record what the user liked and rejected before the next round.
 
 4. Build the Longlist before judging it.
-   - Generate within each Territory independently. For a public or commercial
-     task, reach at least three structurally distinct viable candidates per
-     Territory before evaluation; use 20 or more raw candidates in deep mode.
+   - Generate within each Territory independently. In a full public run, try
+     at least three structurally different candidates per Territory before
+     evaluation. In deep mode, explore 20 or more raw candidates. Respect a
+     narrower request.
    - Record each candidate's Territory, construction type, provenance class,
      intended pronunciation, and one-line rationale.
    - Do not announce a favorite while generating. Show the user the useful
      range, not every discarded fragment.
-   - Completion: every selected Territory has been explored and no repeated
-     root, suffix, or fashionable naming pattern dominates the longlist.
+   - Check for repeated roots, suffixes, or fashionable patterns. Keep a
+     shared root when it is an explicit part of the Brief.
 
 5. Run the Kill Screen.
    - Read `references/evaluation.md`.
@@ -98,6 +106,9 @@ from evaluation, and verify reality before recommending a winner.
      stakes require.
    - For coined names, distinguish intended pronunciation from likely first
      readings. For cross-language names, apply `references/cross-language.md`.
+   - When a visual identity matters, test the
+     [name and image](references/evaluation.md#names-and-images) separately
+     and together.
    - Timestamp dynamic evidence. Never equate an empty exact-match search with
      availability or legal clearance.
    - Completion: each finalist is labeled `no obvious blocker`, `crowded`,
@@ -125,14 +136,20 @@ from evaluation, and verify reality before recommending a winner.
 - A Chinese counterpart is not automatically a translation. It may be a direct
   carryover, transliteration, semantic rendering, phono-semantic recreation, or
   independent parallel name.
-- Record the user's likes and dislikes as evidence. Taste is part of the Brief,
-  not noise to average away.
+- Keep the user's stated preferences distinct from your interpretation of
+  them. Liking an animal silhouette does not commit the user to its name.
 - Write the polished origin story or naming system only after selection unless
   the user explicitly asks to explore those artifacts early.
 
 ## Output
 
-For a full run, return:
+For a direction-only round, show two or three contrasting ideas in concrete
+terms. With a single chosen image, explore its details instead. Ask only a
+question that would change the next round. When asked for names now, provide
+them in the same response. For each image-inspired finalist, show the detail
+behind the name and how it would read beside a short description.
+
+For a full run, include the following where relevant.
 
 1. Brief and consequential assumptions
 2. Landscape and avoid zones when researched

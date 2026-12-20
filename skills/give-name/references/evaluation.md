@@ -34,6 +34,27 @@ Reject or park a candidate when it has:
 - **Feature or member of a family**: parent-brand fit and role clarity matter
   more than standalone grandeur.
 
+## Names and Images
+
+For a name inspired by a visual motif, check three things against the Brief.
+
+- **Name alone.** Say it in a recommendation and write it where people
+  will search or type it. Can they remember and repeat it without seeing
+  the logo or hearing the origin story?
+- **Image alone.** Identify the one detail that should survive in the
+  smallest or simplest intended use, such as a monochrome menu bar icon.
+  With artwork, inspect it at that size. With only a description, report
+  what still needs a visual check. A weak rendering can be redrawn.
+- **Together.** Try the name beside the mark and a plain description.
+  Does the description supply enough context? Would the pairing still fit
+  if the product expanded as planned? Distinguish a mismatch in tone from
+  a collision in the name.
+
+When generating names, a collision can rule out a word while leaving the
+image or feeling worth exploring. For a comparison or validation, report
+the conflict within the requested scope. Keep name and artwork checks
+separate.
+
 ## Comparison Dimensions
 
 Select and rank only those relevant to the Brief:
