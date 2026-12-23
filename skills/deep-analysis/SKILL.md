@@ -1,12 +1,13 @@
 ---
 name: deep-analysis
 description: >-
-  Analyze a bounded question that affects a current judgment or writing progress,
-  using evidence-backed search by default: frame the claim, verify sources, compare
-  explanations, and make a provisional judgment constrained by the evidence; optionally
-  apply longitudinal and cross-sectional lenses. Suitable for implicit model invocation.
+  Manual-only analysis of a bounded question for a decision or writing project.
+  Use only when the user explicitly invokes $deep-analysis (or /deep-analysis).
+  Search by default, verify sources, compare explanations, and state how
+  strongly the evidence supports a provisional judgment.
   Do not use for simple fact lookups, open-ended research, outlining, drafting, or publishing.
 license: MIT
+disable-model-invocation: true
 ---
 
 # Deep Analysis

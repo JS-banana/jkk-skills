@@ -37,8 +37,9 @@ source diagram into the hero.
 
 - Use semantic HTML/CSS first for paths, gates, ledgers and delivery status.
 - Use Mermaid for exact, versionable topology and keep its source fallback.
-- Use `to-illustration` for at most one conceptual explainer. Do not use
-  it for strict topology, many nodes, numerical precision or UI screenshots.
+- If the user explicitly invokes `to-illustration`, use it for at most one
+  conceptual explainer. Exclude strict topology, dense diagrams, numerical
+  evidence and UI screenshots.
 - Add React, Canvas or WebGL only when native HTML/CSS/SVG cannot express the
   required interaction.
 

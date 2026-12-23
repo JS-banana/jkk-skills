@@ -1,16 +1,16 @@
 ---
 name: local-wiki
 description: >-
-  Build and maintain a local, git-versioned Markdown wiki / knowledge base for
-  research, source-code study, and architecture decisions: initialize a
-  project-fitted structure, file finished investigations, answer questions by
-  name, and lint for drift. Trigger on "建个知识库", "本地 wiki",
-  "把这份调研归档进知识库", "整理源码学习笔记", "知识库体检", "查漂移",
-  or /local-wiki. Do not use for user-facing READMEs (write-readme), standalone
+  Manual-only maintenance of a local, git-versioned Markdown knowledge base
+  for research, source-code study, and architecture decisions. Use only when
+  the user explicitly invokes $local-wiki (or /local-wiki). Initialize a wiki,
+  file findings, answer questions from existing pages, or check for drift.
+  Do not use for user-facing READMEs (write-readme), standalone
   AGENTS.md / repo operating rules (write-agent-context), live-system
   infrastructure or ops repos whose source of truth is running hosts/configs,
   or published documentation sites.
 license: MIT
+disable-model-invocation: true
 ---
 
 # Local Wiki
@@ -144,10 +144,10 @@ offer to ingest it before it vanishes in chat.
 
 ## Work with Other Skills & Boundaries
 
-- **Upstream inputs**: `deep-learn`, `deep-analysis`, and similar research
-  skills expect a destination contract — pass them the schema path and naming
-  rule up front, then ingest their pack through the flow above. Raw web/search
-  dumps (`agent-reach`, etc.) land in `capture/` until worth a page.
+- **Upstream inputs**: ingest existing research directly. If the user also
+  explicitly invokes `deep-learn` or `deep-analysis`, supply the schema path
+  and naming rule before research begins. Keep raw search results in
+  `capture/` until they warrant a page.
 - **Out of scope**: user-facing READMEs (`write-readme`), agent operating rules
   (`write-agent-context`), live-system ops/infrastructure repos whose truth
   lives on running hosts, and published doc sites.

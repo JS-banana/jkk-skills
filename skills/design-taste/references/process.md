@@ -77,8 +77,9 @@ Pick the lightest artifact that can resolve the decision.
 
 For brand work, the owner's favorite object or animal can be a starting
 point. A mark need not depict the feature list. If the name is open,
-coordinate with `give-name` when available. Vary silhouette, posture or
-expression before comparing finishes. Contrast the small monochrome mark
+use a working label unless the user explicitly invokes `give-name`.
+Vary silhouette, posture or expression before comparing finishes.
+Contrast the small monochrome mark
 with the full-color version beside real neighboring content. Once chosen,
 record which details must survive simplification. Compare static poses in
 light and dark before introducing motion. Animate only states the product

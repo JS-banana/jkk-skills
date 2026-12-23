@@ -1,13 +1,15 @@
 ---
 name: give-name
 description: >
-  Deliberate naming for companies, brands, products, services, projects,
+  Manual-only naming for companies, brands, products, services, projects,
   repositories, packages, websites, communities, publications, events, and
-  naming systems. Use to create or change a name, explore abstract naming
+  naming systems. Use only when the user explicitly invokes $give-name
+  (or /give-name). Create or change a name, explore abstract naming
   directions, name something from a favorite image, object, mascot, or logo,
   compare or validate candidates, develop Chinese/English counterparts, or
   explain a chosen name. Excludes logo production and routine code identifiers.
 license: MIT
+disable-model-invocation: true
 ---
 
 # Give Name

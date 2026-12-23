@@ -1,0 +1,7 @@
+interface:
+  display_name: "To HTML"
+  short_description: "Turn a Markdown report into a self-contained HTML reading page"
+  default_prompt: "Use $to-html to turn this Markdown report into an offline HTML reading page."
+
+policy:
+  allow_implicit_invocation: false

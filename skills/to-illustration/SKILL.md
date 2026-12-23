@@ -1,8 +1,13 @@
 ---
 name: to-illustration
 description: >-
-  Design and generate coherent pencil-drawn editorial, annotated and simple explanatory illustrations from Chinese articles or single ideas. Use when the user asks for 文章配图、手绘批注图、概念图、技术概念解释、简单流程图、聊天辅助表达 or an illustration shot list. Route articles through a 3–5 image plan before generation and render clear single concepts directly. Do not use for photo editing, logos, full poster/card/PPT layouts, or exact technical diagrams with strict topology.
+  Manual-only pencil illustrations for Chinese articles and individual ideas.
+  Use only when the user explicitly invokes $to-illustration (or /to-illustration).
+  Plan 3–5 editorial or annotated images for an article, or draw a clear
+  single concept directly. Excludes photo editing, logos, full poster, card
+  or slide layouts, and diagrams requiring exact topology.
 license: MIT
+disable-model-invocation: true
 ---
 
 # To Illustration

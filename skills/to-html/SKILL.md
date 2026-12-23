@@ -1,12 +1,12 @@
 ---
 name: to-html
 description: >
-  Turn Markdown research, technical investigations, implementation guides,
-  comparisons and architecture reports into a friendly, self-contained HTML
-  reading preview with content-aware information architecture. Use when the
-  user wants a designed reading page instead of raw Markdown, or when another
-  research skill needs a human-facing report.
+  Manual-only conversion of Markdown reports into a friendly, self-contained HTML
+  reading preview. Use only when the user explicitly invokes $to-html (or /to-html).
+  Organize research, technical investigations, implementation guides, comparisons
+  and architecture reports around the reader's needs.
 license: MIT
+disable-model-invocation: true
 ---
 
 # To HTML
@@ -53,8 +53,8 @@ complete source as the traceable dossier beneath it.
    [references/visual-routing.md](references/visual-routing.md) when the report
    contains architecture, workflow, sequence, data flow, lifecycle, comparison
    or chronology. Use typed semantic components for the main reading path;
-   retain Mermaid for detailed topology. Invoke `to-illustration` only for
-   an optional conceptual explainer, never for exact architecture.
+   retain Mermaid for detailed topology. Only use `to-illustration` if the
+   user explicitly invokes it for a conceptual explainer.
    **Complete when:** each visual has one information job and no visual invents
    a relationship.
 6. **Render.** Use a temporary output by default so the source repository stays

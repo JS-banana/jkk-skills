@@ -1,0 +1,7 @@
+interface:
+  display_name: "Local Wiki"
+  short_description: "Build, update, query, and check a local Markdown wiki"
+  default_prompt: "Use $local-wiki to work with this project's Markdown knowledge base."
+
+policy:
+  allow_implicit_invocation: false

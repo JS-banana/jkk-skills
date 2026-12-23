@@ -1,6 +1,10 @@
 ---
 name: to-excalidraw
-description: Use when the user wants an Excalidraw diagram or one-page canvas (架构图、方案总览、泳道/链路图、源码对照画布、汇报白板) generated or edited as a `.excalidraw` file and rendered into a standalone offline HTML viewer or tight SVG. Covers code-first canvas generation via scripts/excal.py, flow layout containers, static binding/overlap checks, headless Chrome preview, zero-React Rough.js HTML rendering, sanitized SVG export, and safe incremental edits.
+description: >-
+  Use only when the user explicitly requests Excalidraw output or asks to
+  work on an existing .excalidraw file. Create, edit, check, preview, or
+  export the canvas as offline HTML or SVG. Generic requests for architecture
+  diagrams, flowcharts, or whiteboards alone do not trigger this skill.
 ---
 
 # To Excalidraw
@@ -9,8 +13,8 @@ description: Use when the user wants an Excalidraw diagram or one-page canvas (�
 
 ## 何时用
 
-- 需要一张高信息密度的白板图：多分区一页式总览、分层架构、泳道链路、源码/多项目对照画布，既希望交付即可离线浏览（单文件交互 HTML / 紧边界 SVG），又保留 `.excalidraw` 源文件后续微调。
-- 只是简单几步流程图、接受自动布局：直接写 Mermaid 即可，不必动用本技能。
+- 用户指定用 Excalidraw 画图，或要求修改、检查、预览、导出现有的 `.excalidraw` 文件时使用。
+- 只说「画张架构图」「做个白板」时不触发。简单流程图未指定格式且接受自动布局时，可直接用 Mermaid。
 
 ## 定位脚本目录
 

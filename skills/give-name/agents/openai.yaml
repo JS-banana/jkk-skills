@@ -1,0 +1,7 @@
+interface:
+  display_name: "Give Name"
+  short_description: "Develop, compare, and validate names for brands and projects"
+  default_prompt: "Use $give-name to explore naming options and explain the trade-offs."
+
+policy:
+  allow_implicit_invocation: false
