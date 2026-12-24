@@ -1,13 +1,8 @@
 # Quality Bar
 
-The rubric for shipping a UI change and for audits. "Cheap" is rarely one
-big mistake; it is many small inconsistencies.
-
-- **Hard checks** are the floor: standards, platform requirements, and
-  defects that break meaning. A failure is a blocker. No deviation.
-- **Default checks** are this skill's taste. A miss is major when it is
-  visible inconsistency or a missing state, minor when it is polish. The
-  design record may overrule one with a stated reason.
+Report blockers first. Separate failures of meaning, access or operation
+from taste. For a subjective concern, use [visual judgment](visual-judgment.md)
+and explain the trade-off in the context of the product.
 
 ## Hard Checks
 
@@ -37,59 +32,52 @@ big mistake; it is many small inconsistencies.
   touch about 40×40 epx.
 - Icon-only controls have an accessible name (4.1.2): `aria-label`,
   `accessibilityLabel`, `contentDescription`, `AutomationProperties.Name`.
-- Reduced-motion and increased-contrast settings are honored. Under
-  reduced motion, nothing that moves still moves: slides, offsets, and
-  matched-geometry or shared-element moves become a fade or an instant
-  change; a shorter duration is not enough.
+- Honor increased contrast and reduced motion. Replace nonessential
+  movement, including slides and shared-element transitions, with a
+  fade or an instant change. Keep the same information and controls.
 
 ### Correct
-- Every surface defines empty, loading, error, and finished states, plus
-  overflow, zero, and unknown data. No placeholder ("—", "N/A", lorem
-  ipsum) ships to users; unknown values hide or explain themselves.
-- Blocking or data-integrity failures stay visible in-page with a clear
-  next step; never hide an error by swapping out a primary toolbar action
-  icon.
-- Hiding scrollbars never causes silent overflow truncation below the
-  fold; full-load content remains discoverable.
-- Changing values have reserved width; data updates and transient sample
-  gaps cause no layout shift or flicker.
-- Every supported theme renders every screen legibly, including
-  high-contrast modes; no hard-coded color bypasses the theme.
-- Destructive actions state consequence and scope, and the default choice
-  is the safe one.
+- Test the relevant empty, loading, error, finished and overflow states.
+  Reach the last item with each supported input, including when scroll
+  indicators are hidden.
+- A missing value may use a symbol such as “—” when the surrounding
+  context explains it and assistive technology receives its meaning.
+  Compare [zero, unknown and partial data](patterns.md#metrics-quotas-usage)
+  across representations.
+- Keep blocking errors and risks to data visible with a next step.
+  An icon change alone is insufficient.
+- After simplifying, verify the displaced commands and the way back.
+  Check recovery if a saved option disappears.
+- Check slow, failed and cancelled actions for premature success.
+  Refreshing must preserve the reading position and active controls.
+- Check legibility in every supported theme, including increased contrast.
+- State the scope and consequences of destructive actions. Prevent
+  accidental activation.
 
 ## Default Checks
 
 ### Meaning
-- Each signal (color, glow, weight, motion, badge) means one thing
-  product-wide, as listed in the design record's signal map.
-- Decorative marks encode data or go.
-- Status uses one vocabulary: same words, colors, and icons everywhere.
+- Use the same words and signals for equivalent states. Keep selection,
+  activity, focus and urgency distinguishable.
+- Check the instant before an action. Can someone predict its target
+  and the effect on other items?
 
 ### Hierarchy and information
 - Give the main reading or action clear priority. A monitoring view may
   need no prominent button.
-- About three text levels per view: title, body, secondary.
-- Remove redundant toggles, headings, helper paragraphs, repeated global
-  filters and copied summaries. Keep context when a separate pane or
-  preview needs it.
-- Keep one chrome dialect across sibling screens, sheets, pickers and
-  disclosure rows; keep every setting under the surface it actually
-  governs.
-- Icon-only commands remain understandable without hovering. Check that
-  shrinking a glyph has preserved the target size and focus indicator.
-- Counts, reorder controls and metrics appear only if they change what
-  the user does.
+- Keep the main task clear when titles, controls or summaries repeat.
+  Retain the context needed in a separate preview or panel.
+- Check that equivalent controls behave consistently across screens and
+  each setting describes what it changes.
+- Icon-only commands remain understandable without hovering. Preserve
+  the hit area and focus indicator when shrinking a glyph.
 
 ### Layout
-- Spacing comes from one scale; equal things get equal padding.
-- In compact bars and readings, keep `icon < intra-group < inter-group`.
-- Edges align to a few vertical lines; icons center optically on text.
-- Group with proximity and fills; no box-in-box, no doubled borders.
-- Radii come from one scale; nested corners are concentric where the
-  platform does that.
-- Toggling an inspector or drawer does not squeeze adjacent grid columns
-  mid-transition.
+- Check grouping at actual size with short and long values. Align
+  comparable items and center icons optically against text.
+- Use consistent spacing and radii. Avoid nested boxes, doubled borders
+  and shadows that compete with content.
+- Check the width during a drawer or inspector transition for clipping.
 
 ### Typography
 - Sizes, weights, line heights, and CJK setting follow Foundations ›
@@ -99,17 +87,10 @@ big mistake; it is many small inconsistencies.
   text on hover or focus.
 
 ### Color
-- One accent; status colors for status only.
-- Each theme tuned on its own per Foundations › Color, including
-  high-contrast variants; no inverted brand colors and no hard-coded RGB
-  literals in views.
-- Multi-series and category colors stay perceptually distinct from one
-  another and from adjacent brand or status colors on the same screen.
-- Accent-colored text and icons use one accent-text role per theme; a
-  failing pair is fixed in that role, not per view.
-- A color theme reaches every surface it claims (canvas, cards, panels,
-  inputs, calendar cells); a near-white card on a tinted canvas reads as
-  unthemed.
+- Check the [palette](foundations.md#color) on the actual canvas,
+  controls, charts and embedded content. Fix failing colors by role.
+- Compare adjacent categories, status and brand colors in each theme.
+  Check text on tinted, selected and hover backgrounds.
 
 ### Icons and imagery
 - One icon family and stroke weight per surface; filled versus outline
@@ -120,18 +101,11 @@ big mistake; it is many small inconsistencies.
 - No emoji standing in for product icons; no stock-illustration clichés.
 
 ### Motion
-- Motion only for state change or direct feedback; idle screens are still.
-- Durations and curves come from shared motion levels; no literal
-  durations or transitions in views.
-- Durations within the Foundations defaults; nothing animates near the
-  caret or reading position.
-- Intermediate frames preserve legibility. Reversing or interrupting the
-  action keeps the latest data, input and focus. See the
-  [motion review](process.md#review-motion).
-- No decorative work while idle, hidden or occluded. Avoid redraws when
-  the displayed value is unchanged.
-- Loading indicators wait out short delays; skeletons only for page or
-  panel loads.
+- Review [motion](process.md#review-motion) at normal speed and through
+  interruption. Check that data, input and focus survive. Avoid distracting
+  motion near the caret or reading position.
+- Use shared timing, delay brief loading indicators and stop decorative
+  work while idle, hidden or occluded.
 
 ### Platform fit
 - Windows, navigation, settings, menus, shortcuts, and control order
@@ -142,40 +116,15 @@ big mistake; it is many small inconsistencies.
 ### Copy
 - Action labels name the outcome with a verb ("继续对话", "移入历史").
   Follow the [control choices](patterns.md#choosing-controls) for icons.
-- One term per concept across the whole product (no mixing synonyms or
-  inconsistent unit spacing like `18 %` vs `18%`); no internal jargon in
-  the UI.
+- Keep terms and unit spacing consistent within each locale. Avoid
+  internal jargon.
 - Warm or playful copy that states a fact ("3 done today", "all done")
   uses the right data semantic; check what the count actually counts.
 - Chinese UI uses full-width punctuation and natural word order; mixed
   Chinese and Latin text stays readable.
 
-## What Reads as Cheap
+## Final look
 
-- Borders around everything; cards in cards; heavy drop shadows.
-- Several solid accent blocks in one view: every selected segment, chip,
-  and button filled.
-- A square-cornered slab butted against a rounded window or beside
-  rounded cards.
-- Rainbow accents, gradients on every surface, glow as decoration.
-- Three primary buttons in one view; tiny gray text for important
-  information; walls of equal-weight text.
-- Engineering-defensive clutter: permanent `ⓘ` badges on every clickable
-  row, red `!` alarms bolted onto green charts, verbose `"Updating..."` or
-  `"Sampling..."` text in tight chrome, detached `"Peak:"` captions or
-  `≥` caveats on routine readings.
-- Design dialect drift across screens: inconsistent modal confirm/close
-  placement, bare and bordered pickers side by side, chevrons with
-  conflicting behaviors, or gratuitous `^ v` reorder buttons on tiny
-  fixed lists.
-- Noisy gray hover slabs across compact glance popovers or mini-chart
-  columns, and hidden scrollbars that silently cut off content below the
-  fold.
-- Mixed icon styles, sizes, and stroke weights.
-- Meaningless counts, duplicated controls, labels that restate the obvious.
-- Animated decoration that never stops; spinners for instant actions.
-- Custom controls that miss platform behavior (focus, keyboard, menus).
-- Radii and spacing that are almost, but not quite, the same.
-- The generic template look: purple-blue gradient meshes, a centered hero
-  over a dark mesh, three equal feature cards, glass on everything,
-  gradient text, and copy like "Elevate", "Seamless", "Unleash".
+Check what repeats. If every card has a gradient, badge and shadow,
+which item still draws the eye? Compare with one layer removed. Keep
+details that improve recognition, hierarchy or character.
