@@ -35,9 +35,9 @@ and separate failures of meaning, access or operation from taste.
 ### Operable
 - Every interactive element is reachable and usable by keyboard, with a
   visible focus indicator (2.4.7) that its container never hides (2.4.11).
-- Targets meet the platform minimum: web 24×24 CSS px or the 2.5.8
-  spacing exception; iOS 28×28pt; macOS 20×20pt; Android 48×48dp; Windows
-  touch about 40×40 epx.
+- Check [platform target sizes](foundations.md#platform-defaults).
+  On the web, apply the 24×24 CSS px minimum with the applicable
+  [WCAG 2.5.8 exceptions](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
 - Icon-only controls have an accessible name (4.1.2): `aria-label`,
   `accessibilityLabel`, `contentDescription`, `AutomationProperties.Name`.
 - Honor increased contrast and reduced motion. Replace nonessential
@@ -60,8 +60,10 @@ and separate failures of meaning, access or operation from taste.
   Refreshing must preserve the reading position and active controls.
 - Every supported theme—including increased contrast—renders legibly; no
   hard-coded color bypasses the theme.
-- State the scope and consequences of destructive actions, and make the
-  safe option the default.
+- Make destructive consequences and scope clear. Provide a safe way
+  out. Follow platform conventions and weigh intent and reversibility
+  when choosing a default action. Leave it unset if needed to prevent
+  accidental confirmation.
 
 ## Default Checks
 

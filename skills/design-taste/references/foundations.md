@@ -17,9 +17,6 @@ behind them; keep them unless the design record says otherwise.
 | Contrast setting | `prefers-contrast`, `forced-colors` | Increase Contrast | Increase Contrast | M3 medium/high contrast | contrast themes |
 | Radius | scale below | concentric, continuous corners | concentric, continuous corners | M3 shape scale | 4px controls, 8px windows and overlays |
 
-Mini-programs and embedded apps inherit their host mobile platform's
-type and touch minimums while reserving space for host chrome.
-
 ### Platform Idioms
 
 - **Native desktop.** Use platform menus, shortcuts, window controls and
@@ -32,10 +29,10 @@ type and touch minimums while reserving space for host chrome.
 - **Mobile.** Keep primary actions within thumb reach. Follow native
   navigation transitions (tab bars, bottom sheets, edge-swipe back),
   safe areas and Dynamic Type or font scaling.
-- **Mini-programs and embedded apps.** Leave room for the host capsule
-  and safe areas, avoid duplicate navigation bars, rely on the host's
-  native pickers, half-sheets and payment flows, and keep primary actions
-  clear of the software keyboard and bottom bar.
+- **Mini-programs and embedded apps.** Follow the host's typography
+  and target sizes for the device and input. Reuse host navigation,
+  pickers and transaction flows where available. Leave room for host
+  controls, safe area insets and the onscreen keyboard.
 
 ## Color
 
@@ -68,12 +65,11 @@ Check each foreground on its actual background with `scripts/contrast.py`.
 | `status.attention` | `#A35700` | `#F5B04C` | Needs the user |
 | `status.danger` | `#D1362F` | `#FF6B63` | Error, destructive |
 
-When no brand palette is set, use one primary accent and reserve status
-colors for status. Check accent text on its actual tint and hover fills,
-adjusting lightness to improve contrast against each background. Dark
-themes use a dark gray canvas rather than pure black and off-white text
-rather than pure white (unless a media-canvas or OLED design record calls
-for true black). Test light, dark and increased contrast separately.
+Without a brand palette, start with one primary accent. Reserve status
+colors for status. For a neutral dark theme, try a charcoal canvas and
+off-white text. Let the content and viewing conditions guide the final
+tones. Check contrast on actual backgrounds, including selected and
+hover fills, in light, dark and increased contrast modes.
 
 Compare chart series with each other and with nearby brand and status
 colors. Include both tiny marks and large filled areas. Add direct labels,

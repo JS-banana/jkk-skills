@@ -13,7 +13,9 @@ so both screens still feel like the same product.
 
 ## Choose a visual posture
 
-Match the visual character to the product's job before picking components:
+Use these as starting points. Combine them by task, even within one
+product. A photo editor can give the image room on the canvas and
+use a dense grid for batch selection.
 
 | Posture | Fits | Visual emphasis |
 | --- | --- | --- |
@@ -23,13 +25,11 @@ Match the visual character to the product's job before picking components:
 | **Canvas-first** | Photo, media, drawing, maps, spatial work | Content owns the frame; controls stay light, translucent or out of the way |
 | **Expressive brand** | Marketing pages, launches, cultural products | Intentional type pairing, confident color or imagery, one clear point of view |
 
-Tune three levers to hold that posture across screens: **type voice**
-(neutral system sans for invisible chrome, editorial or display face when
-voice matters), **tonal temperature** (cool neutral, warm paper, or deep
-studio dark matched to the subject), and **density rhythm** (tight where
-people scan and compare, open where they read or decide). Record deliberate
-departures from the neutral utility defaults in the
-[design record](design-record.md).
+Vary **type** (system or expressive), **tone** (cool, warm or dark)
+and **density** (tight for comparison, open for reading). Keep a
+recognizable element across screens, such as the same type family or
+palette. Record deliberate departures from defaults in the existing
+[design record](design-record.md) when available.
 
 ## Look at the whole screen, then the detail
 
