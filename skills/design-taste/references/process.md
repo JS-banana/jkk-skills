@@ -6,17 +6,17 @@ review read-only and use existing evidence before asking for new captures.
 
 ## Diagnose
 
-- Identify the user's primary task and the surface where they most often
-  perform it. For a redesign, write a short working brief covering the
-  intended character, an unwanted feel, constraints, reference traits and
-  the one surface that should carry the identity.
-- Observe the current flow. Include the state before and after an action,
-  such as opening a detail pane while data refreshes. Look at the matching
-  component and its callers. Record the version or build if the installed
-  product and source differ.
-- Classify each symptom by meaning, information priority, platform fit or
-  finish. Tie it to evidence such as a screen region or source location.
-  Group repeated causes and keep each user concern traceable to a fix.
+- Identify the task, platform and most-used surface. For open-ended
+  work, use [visual judgment](visual-judgment.md) to name the intended
+  character, what to preserve, what feel to avoid and what gets in the
+  way.
+- Observe the flow before and after an action, including an update in
+  progress. Check the relevant implementation, callers and build.
+- Compare related screens for the same issue. Look at how they label
+  and place equivalent actions, signal states and scope settings.
+  Keep intentional differences that serve distinct tasks.
+- Tie each concern to a visible detail, its cost to the user and a
+  change you can verify. Group problems with a common cause.
 
 ## Study a reference
 
@@ -47,21 +47,21 @@ inspector restores focus. A narrow layout may need a detail screen instead.
 
 ## Reduce the interface
 
-Walk the path once as a new user and once as a frequent user. For each
-element ask what would become harder if it disappeared.
+For each candidate, identify the task or meaning it carries.
 
-- **Keep** the main value or action and the context needed to interpret it.
-  Check units, period, account, freshness and errors where relevant.
-- **Combine** repeated titles, duplicate reading panels and controls that
-  lead to the same result. Try one aligned group before giving each number
-  its own card.
-- **Reveal on demand** secondary settings, help and infrequent commands.
-  Keep a discoverable route for touch, keyboard and assistive technology.
-  Use [control choices](patterns.md#choosing-controls) to decide between an
-  icon, a labeled action, an interactive row and a menu.
-- **Test what remains.** Hide the explanations and try the primary task.
-  If the scope, consequence or route is now unclear, restore the smallest
-  useful label. Check first use, narrow width, long labels and changed data.
+- **Keep** the main action, scope, consequences and context needed to
+  interpret a result.
+- **Combine** controls only when their targets and outcomes match.
+  Place a shared filter where its reach is clear.
+- **Move** occasional commands to a predictable place. For example,
+  put custom dates in the range menu when removing a calendar button.
+  Follow [control choices](patterns.md#choosing-controls).
+- **Remove** an element when no unique capability or meaning depends
+  on it. Retest the displaced task, including cancellation and recovery,
+  by touch, keyboard or assistive technology as applicable.
+
+Check first use and repeat use with narrow space, long labels and
+changed data. A frequent user may know a shortcut a newcomer cannot find.
 
 ## Directions and mockups
 
@@ -115,8 +115,9 @@ back, hide the ring before reclaiming the space.
    feel. Record the implemented interaction separately for acceptance.
 2. Inspect the first response, intermediate frames where elements share
    space, and the settled state. Step through the original frames around
-   the risky instant. Look for overlaps, duplicated labels, clipped
-   content, transient zeroes, focus jumps and a one-frame flash.
+   the risky instant. Look for overlaps, mid-transition grid column
+   squeezes, duplicated labels, clipped content, transient zeroes or
+   blinking live readings, focus jumps and a one-frame flash.
 3. Reverse or interrupt the action midway, repeat it quickly, and let an
    update arrive while the view closes. Confirm the latest valid state
    wins and input, selection and scroll position survive as intended.
@@ -169,10 +170,12 @@ Explain invisible changes before the user tries them.
 
 Check each affected state against the [quality bar](quality-bar.md).
 Compare the same fixture at the same scale, theme and width. For a
-redesign, include light and dark, narrow and wide, and representative
-failure and overflow cases. Add contrast and keyboard checks and the
-motion review when relevant. Show the difference and label anything
-unverified. Avoid changing machine-wide preferences without consent.
+redesign, include light and dark, high-contrast, narrow and wide, and
+representative failure and overflow cases. Add contrast and keyboard
+checks and the motion review when relevant. Exercise pointer feedback,
+overflow with a full list, window handoff and focus where applicable.
+Show the difference and identify what remains unverified. Avoid changing
+system preferences without consent.
 
 ## Capture
 

@@ -17,18 +17,32 @@ behind them; keep them unless the design record says otherwise.
 | Contrast setting | `prefers-contrast`, `forced-colors` | Increase Contrast | Increase Contrast | M3 medium/high contrast | contrast themes |
 | Radius | scale below | concentric, continuous corners | concentric, continuous corners | M3 shape scale | 4px controls, 8px windows and overlays |
 
+### Platform Idioms
+
+- **Native desktop.** Use platform menus, shortcuts, window controls and
+  pointer-first density (inline inspectors, hover and context commands).
+  On Mac let system materials distinguish chrome from content and keep
+  focus visible as people resize panes and switch windows.
+- **Web.** Preserve reading order, keyboard focus and link/URL
+  shareability across narrow to ultrawide viewports. Support pointer and
+  touch without assuming hover.
+- **Mobile.** Keep primary actions within thumb reach. Follow native
+  navigation transitions (tab bars, bottom sheets, edge-swipe back),
+  safe areas and Dynamic Type or font scaling.
+- **Mini-programs and embedded apps.** Follow the host's typography
+  and target sizes for the device and input. Reuse host navigation,
+  pickers and transaction flows where available. Leave room for host
+  controls, safe area insets and the onscreen keyboard.
+
 ## Color
 
-Name colors by role, never by hue or screen. On Apple platforms use the
-system semantic colors (`labelColor`, `secondaryLabelColor`,
-`windowBackgroundColor`, `controlAccentColor`, and SwiftUI `.primary`,
-`.secondary`, `.tint`) and add asset-catalog colors only for brand roles.
-On Android use Material color roles; on Windows use theme resources so
-contrast themes work. Never hard-code colors in views.
+Name colors by role. Prefer system semantic colors on Apple platforms,
+Material roles on Android and theme resources on Windows. Define custom
+brand or data colors centrally with variants for supported appearances.
+Never hard-code colors in views.
 
-Fallback palette (web, or a custom-drawn surface). Every text role passes
-4.5:1 and every UI role 3:1 on canvas, surface, and the selected fill;
-re-check with `scripts/contrast.py` after changing any value.
+For web or custom drawing, use the palette below as a starting point.
+Check each foreground on its actual background with `scripts/contrast.py`.
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -51,22 +65,26 @@ re-check with `scripts/contrast.py` after changing any value.
 | `status.attention` | `#A35700` | `#F5B04C` | Needs the user |
 | `status.danger` | `#D1362F` | `#FF6B63` | Error, destructive |
 
-One accent; status colors carry status only. In this palette
-`accent.text` equals `accent` (5.1:1 on `fill.selected`). A theme whose
-accent is lighter (warm browns, sage greens) darkens `accent.text` in
-light mode, about 20% toward black keeps the hue, and checks it on its
-tint and hover fills. Dark themes use a dark gray
-canvas rather than pure black, and off-white rather than pure white text
-(Material convention). Code and terminal areas get their own palette per
-theme (foreground, background, cursor, selection, 16 ANSI colors), and an
-app that hosts terminals answers color queries with that palette.
+Without a brand palette, start with one primary accent. Reserve status
+colors for status. For a neutral dark theme, try a charcoal canvas and
+off-white text. Let the content and viewing conditions guide the final
+tones. Check contrast on actual backgrounds, including selected and
+hover fills, in light, dark and increased contrast modes.
+
+Compare chart series with each other and with nearby brand and status
+colors. Include both tiny marks and large filled areas. Add direct labels,
+shapes or patterns where color carries meaning. Give embedded editors and
+terminals a palette per theme, including cursor, selection and ANSI colors.
+Answer terminal color queries with the active palette.
 
 ## State Signals
 
 Each state gets its own channel, and none relies on color alone:
 
-- **Hover / pressed**: `fill.hover` / `fill.pressed`. The fill is
-  transient and exempt; text on it still meets 4.5:1.
+- **Hover and press.** Highlight a row when it helps target a command.
+  In a compact chart, highlight the point under the pointer. Make
+  actions discoverable without hover, keep press feedback immediate and
+  provide keyboard and touch access to the same information.
 - **Selected**: either `fill.selected` *plus* a non-color cue (a 2–3px
   accent leading bar, a checkmark, or a filled icon), or a solid accent
   fill with `on.accent` text. A soft fill alone sits near 1.2:1 against
@@ -83,10 +101,12 @@ Each state gets its own channel, and none relies on color alone:
 
 ## Typography
 
-- **Families**: system first. Web stack `system-ui, -apple-system, "Segoe
-  UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans
-  SC", sans-serif`; mono `ui-monospace, "SF Mono", "JetBrains Mono", Menlo,
-  monospace`.
+- **Families**: system first for application chrome and utilities
+  (expressive or editorial surfaces may pair a display or serif face
+  recorded in the design record). Web stack `system-ui, -apple-system,
+  "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+  "Noto Sans SC", sans-serif`; mono `ui-monospace, "SF Mono", "JetBrains
+  Mono", Menlo, monospace`.
 - **Platform styles**: macOS text styles (`.body` 13pt, `.callout`,
   `.subheadline`, `.headline`, `.title3`...; no Dynamic Type); iOS Dynamic
   Type styles only; Android M3 type scale in sp; Windows type ramp
@@ -94,8 +114,9 @@ Each state gets its own channel, and none relies on color alone:
 - **Web scale** (convention): 12 · 13 · 14 · 16 · 20 · 24 · 32 · 40px.
   Headings line height 1.2–1.3; Latin body 1.5; CJK body 1.6–1.75 (inside
   the 1.5–2.0 range of W3C jlreq).
-- **Weights**: regular, medium, semibold; bold is rare and avoided in dense
-  CJK. Avoid ultralight, thin, and light for UI text.
+- **Weights**: regular, medium, semibold; bold is reserved for clear
+  hierarchy and avoided in dense CJK. Avoid ultralight, thin, and light
+  for UI text.
 - **CJK**: no added letter spacing in body text; no synthesized bold.
 - **Numbers**: tabular figures for anything that updates live
   (`font-variant-numeric: tabular-nums`, `.monospacedDigit()`).
@@ -110,6 +131,9 @@ Each state gets its own channel, and none relies on color alone:
   panels and popovers, 20 sheets. On Apple platforms keep nested corners
   concentric (inner = outer − padding; SwiftUI `ConcentricRectangle`). On
   Windows use the platform's 4 and 8.
+- **Grouping.** Use proximity for a phrase and aligned columns for
+  comparison. Reserve room for changing digits at the group boundary
+  so the value stays visually attached to its label.
 - **Icons**: 12 inline meta, 16 rows and buttons, 20 primary navigation,
   24 toolbar or hero; strokes about 1.5px at 16–20. On a 24 grid a circle
   spans 20, a square 18; solid full-bleed glyphs drop one step smaller.
@@ -146,13 +170,19 @@ Prefer fills and spacing to shadows; shadows are for floating layers.
 - **Continuity.** Identify the stable anchor before moving anything.
   Keep the target and focus reachable. Make space before inserting content,
   reverse the sequence on dismissal and accept new input mid-transition.
-- **Live values.** Only interpolate comparable measurements of the same
-  item. On a reset, account switch or missing sample, show the new state
-  directly. Keep fast digits steady and advance visible charts only as
-  samples arrive. Never animate through invented readings.
-- **Idle.** Stop at the resting state. If a task genuinely needs an ongoing
-  indicator, bound its work to visible activity and respect low-power mode.
-  [Review the transition](process.md#review-motion) on the actual path.
+  Reflow before an opening panel squeezes the grid. On close, wait for
+  usable width before restoring columns.
+- **Live values.** Leave optional readings out until available. Give a
+  required reading a stable slot and a loading state. During a brief gap,
+  retain a value only if its source, scope and baseline still match and
+  its age is acceptable for the task. Never plot a held value as a fresh
+  sample. Only interpolate comparable readings. On a reset, account
+  switch or expiry, immediately show the new value or its absence.
+- **Feedback.** Acknowledge input immediately. Delay busy indicators for
+  short waits and combine frequent updates. Show success only after the
+  promised action completes. Preserve the outcome under reduced motion.
+  Stop decorative timers when idle or hidden and skip missed animations
+  on return. [Review the transition](process.md#review-motion).
 
 ## Implementation Starters
 

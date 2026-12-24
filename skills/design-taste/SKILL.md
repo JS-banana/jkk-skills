@@ -1,9 +1,10 @@
 ---
 name: design-taste
 description: >
-  Design, review, and refine product interfaces on desktop, mobile, and web.
-  Use for UI feel, reference comparisons, visual mockups, product icons in
-  context, themes, states, and motion ("不够精致", "参考这个应用", "动效").
+  Design, review, and refine product interfaces on desktop, mobile, web,
+  and mini-programs. Use for UI feel, cross-screen consistency, reference
+  comparisons, visual mockups, product icons in context, themes, states,
+  and motion ("不够精致", "不统一", "参考这个应用", "动效").
   Excludes naming alone (give-name), copy, README layout, Markdown conversion,
   article illustrations, and standalone diagrams.
 license: MIT
@@ -17,21 +18,22 @@ distinctive detail worth remembering.
 
 ## Choose the work
 
+Follow the requested outcome. “How could we polish this?” asks for a
+review. “Polish this screen and verify it” authorizes implementation.
+
 | Request | Scope and reading |
 | --- | --- |
-| Review or diagnosis | Stay read-only. Inspect the affected states and their implementation where available. Use the [quality bar](references/quality-bar.md). |
-| Small fix | Check the matching [pattern](references/patterns.md), keep the existing system, and verify the changed state. Skip a design round for a clear correction. |
-| New UI, redesign, or “make it feel better” | Use the [process](references/process.md) to study references and compare alternatives. Use [foundations](references/foundations.md) where the product lacks a system. |
-| Icon, character, or visual direction | Compare [directions in context](references/process.md#directions-and-mockups). Use the owner's taste and the smallest placement. |
-| Animation or changing data | Read [motion design](references/foundations.md#motion) and [inspect the transition](references/process.md#review-motion). |
-| Design handoff | Update the project's [design record](references/design-record.md) within scope. Separate approved decisions, open proposals and implementation evidence. |
+| Review or consistency audit | Stay read-only. [Diagnose](references/process.md#diagnose) the flow and check the [quality bar](references/quality-bar.md). |
+| Clear fix | Use the relevant [pattern](references/patterns.md). Follow the existing system and verify the affected states. |
+| New UI, redesign or open-ended polish | Use [visual judgment](references/visual-judgment.md) to set a direction, the [process](references/process.md) to compare it and [foundations](references/foundations.md) for platform conventions and missing tokens. |
+| Icon, character or mockup | Compare [directions in context](references/process.md#directions-and-mockups). Keep previews separate until implementation is requested. |
+| Animation or changing data | Read [motion](references/foundations.md#motion) and [inspect the transition](references/process.md#review-motion). |
+| Design handoff | Update the [design record](references/design-record.md) within scope. Separate decisions, proposals and evidence. |
 
-A mockup request authorizes a preview. Keep it separate from the product
-until implementation is requested. When a build is already authorized,
-continue through routine choices. Ask before creating a new design record,
-using an external image service, or seeking an independent agent review
-unless the user already authorized that step. Follow the user's instructions
-for commits and publication.
+Continue through routine choices within the authorized scope. Ask before
+creating a new design record, using an external image service or seeking
+an independent agent review unless already authorized. Follow the user's
+instructions for commits and publication.
 
 ## How to decide
 
@@ -51,15 +53,12 @@ for commits and publication.
    they point to a product, follow the same action there and identify the
    specific relationship worth adopting. Label a code-only diagnosis as
    provisional.
-2. **Explain the cause.** For each complaint, connect what is visible to
-   the cost to the user and a target state. Compare a “small” label with
-   its icon, surrounding space and neighbors. A point size alone cannot
-   settle how it feels. Check similar surfaces for the same cause.
-3. **Subtract before styling.** Identify the main reading or action,
-   what someone needs next, and what can move to details. Remove redundant
-   controls, repeated values and decorative containers. Preserve units,
-   status, scope and consequences. Use the
-   [control choices](references/patterns.md#choosing-controls) across the flow.
+2. **Explain the cause.** Name what works and what competes with the
+   user's task. For subjective feedback, [compare the relationships](references/visual-judgment.md)
+   at actual size. Check related screens for the same cause.
+3. **Subtract before styling.** Keep the main action and the context
+   needed to interpret it. [Move or combine](references/process.md#reduce-the-interface)
+   secondary controls and verify the original tasks remain possible.
 4. **Resolve real choices.** For an open direction, show two or three
    materially different options at comparable scale and recommend one.
    If a direction is settled, refine it. Handle alignment, contrast and
@@ -74,19 +73,16 @@ for commits and publication.
 
 ## Taste defaults
 
-- Separate selection, activity, attention and focus. Use one accent and
-  purposeful status colors. Give each theme its own legible values.
-- Establish hierarchy with type, alignment and breathing room before
-  adding borders. Balance visual weight across icons and text.
-- Reserve space for changing readings. Keep controls and the reading
-  position stable during refresh, loading, failure and recovery.
-- Tie motion to actions and real changes. Idle screens stay still.
-- Start with the platform's windows, navigation, focus behavior, menus
-  and shortcuts. For native Mac preview mechanics use `native-mac-app`
-  when available.
-- Spend personality on a signature surface, meaningful illustration or
-  brand gesture. A marketing page rarely needs more than one display face.
-  Check empty, error and finished states as carefully as the main screen.
+- Set hierarchy with type, alignment and space. Balance icons against text.
+- Give selection, activity, urgency and focus distinct cues. Check each
+  theme in context, including increased contrast.
+- Keep the reading position steady as data changes. Tie feedback to real
+  outcomes and let idle screens rest.
+- Follow [platform conventions](references/foundations.md#platform-idioms)
+  for navigation, focus and input. Use `native-mac-app` for Mac engineering
+  and preview mechanics when available.
+- Give the product a recognizable detail where people will notice it
+  without interrupting the task. Carry that care into less common states.
 
 ## Delivery
 
