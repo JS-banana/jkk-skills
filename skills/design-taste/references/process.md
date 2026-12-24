@@ -8,7 +8,8 @@ review read-only and use existing evidence before asking for new captures.
 
 - Identify the task, platform and most-used surface. For open-ended
   work, use [visual judgment](visual-judgment.md) to name the intended
-  character, what to preserve and what gets in the way.
+  character, what to preserve, what feel to avoid and what gets in the
+  way.
 - Observe the flow before and after an action, including an update in
   progress. Check the relevant implementation, callers and build.
 - Compare related screens for the same issue. Look at how they label

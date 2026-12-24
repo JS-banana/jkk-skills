@@ -1,8 +1,16 @@
 # Quality Bar
 
-Report blockers first. Separate failures of meaning, access or operation
-from taste. For a subjective concern, use [visual judgment](visual-judgment.md)
-and explain the trade-off in the context of the product.
+The rubric for shipping a UI change and for audits. Report blockers first,
+and separate failures of meaning, access or operation from taste.
+
+- **Hard checks** are the floor: standards, platform requirements, and
+  defects that break meaning. A failure is a blocker; do not silently
+  deviate.
+- **Default checks** are this skill's neutral utility baseline. A miss is
+  major when it causes visible inconsistency or a missing state, and minor
+  when it is polish. The [design record](design-record.md) may overrule a
+  default check with a stated reason; for subjective concerns, use
+  [visual judgment](visual-judgment.md).
 
 ## Hard Checks
 
@@ -50,15 +58,17 @@ and explain the trade-off in the context of the product.
   Check recovery if a saved option disappears.
 - Check slow, failed and cancelled actions for premature success.
   Refreshing must preserve the reading position and active controls.
-- Check legibility in every supported theme, including increased contrast.
-- State the scope and consequences of destructive actions. Prevent
-  accidental activation.
+- Every supported theme—including increased contrast—renders legibly; no
+  hard-coded color bypasses the theme.
+- State the scope and consequences of destructive actions, and make the
+  safe option the default.
 
 ## Default Checks
 
 ### Meaning
-- Use the same words and signals for equivalent states. Keep selection,
-  activity, focus and urgency distinguishable.
+- Use the same words and signals for equivalent states, matching the
+  [design record](design-record.md)'s signal map. Keep selection, activity,
+  focus and urgency distinguishable.
 - Check the instant before an action. Can someone predict its target
   and the effect on other items?
 
@@ -73,22 +83,27 @@ and explain the trade-off in the context of the product.
   the hit area and focus indicator when shrinking a glyph.
 
 ### Layout
-- Check grouping at actual size with short and long values. Align
-  comparable items and center icons optically against text.
+- Check grouping at actual size with short and long values. Align edges to
+  a few clear vertical lines, align comparable items, and center icons
+  optically against text.
 - Use consistent spacing and radii. Avoid nested boxes, doubled borders
   and shadows that compete with content.
 - Check the width during a drawer or inspector transition for clipping.
 
 ### Typography
-- Sizes, weights, line heights, and CJK setting follow Foundations ›
-  Typography; two weights plus one emphasis weight per view.
+- Sizes, weights, line heights, and CJK setting follow
+  [Typography](foundations.md#typography); two weights plus one emphasis
+  weight per view unless the design record sets an editorial or display
+  voice.
 - Tabular figures for changing numbers.
-- Deliberate truncation: middle for paths and IDs, end for titles, full
-  text on hover or focus.
+- Deliberate truncation: middle for paths and IDs, end for titles; keep
+  full text reachable via hover, focus, or tap/detail on touch platforms.
 
 ### Color
 - Check the [palette](foundations.md#color) on the actual canvas,
-  controls, charts and embedded content. Fix failing colors by role.
+  controls, charts and embedded content. Fix failing colors by role, and
+  make sure a theme reaches every surface it claims (a near-white card on
+  a tinted canvas reads as unthemed).
 - Compare adjacent categories, status and brand colors in each theme.
   Check text on tinted, selected and hover backgrounds.
 
@@ -109,9 +124,9 @@ and explain the trade-off in the context of the product.
 
 ### Platform fit
 - Windows, navigation, settings, menus, shortcuts, and control order
-  follow platform conventions (see Patterns).
+  follow platform conventions (see [Patterns](patterns.md)).
 - Appearance follows the system unless the platform and product justify
-  an override (see Patterns › Appearance).
+  an override (see [Appearance](patterns.md#appearance-and-theming)).
 
 ### Copy
 - Action labels name the outcome with a verb ("继续对话", "移入历史").
@@ -123,8 +138,23 @@ and explain the trade-off in the context of the product.
 - Chinese UI uses full-width punctuation and natural word order; mixed
   Chinese and Latin text stays readable.
 
-## Final look
+## What Reads as Cheap
 
-Check what repeats. If every card has a gradient, badge and shadow,
-which item still draws the eye? Compare with one layer removed. Keep
-details that improve recognition, hierarchy or character.
+"Cheap" is rarely one big mistake; it is piled-on chrome, small
+inconsistencies, or borrowed template clichés. Check what repeats, then
+compare with one layer removed and keep only what aids recognition,
+hierarchy or character.
+
+- Borders around everything; cards inside cards; heavy drop shadows.
+- Several solid accent blocks or multiple primary buttons competing in one
+  view; rainbow accents, gradients on every surface, or decorative glow.
+- Square-cornered slabs cut into rounded windows or beside rounded cards;
+  radii and spacing that are almost—but not quite—the same.
+- Mixed icon styles, sizes or stroke weights; tiny gray text for important
+  information; walls of equal-weight text.
+- Meaningless counts, duplicated controls, or labels that restate the
+  obvious; animated decoration that never stops; spinners for instant work.
+- Custom controls that drop platform behavior (focus, keyboard, menus).
+- The generic template look: purple-blue gradient meshes, a centered hero
+  over a dark mesh, three equal feature cards, glass on everything,
+  gradient text, and buzzword copy ("Elevate", "Seamless", "Unleash").

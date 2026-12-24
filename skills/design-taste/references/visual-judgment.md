@@ -11,6 +11,26 @@ For a concert, let expressive type lead on the event page. At the door,
 put the ticket code and seat first. Carry the type into the event title
 so both screens still feel like the same product.
 
+## Choose a visual posture
+
+Match the visual character to the product's job before picking components:
+
+| Posture | Fits | Visual emphasis |
+| --- | --- | --- |
+| **Calm utility** | Menus, settings, monitors, quick tools | Quiet chrome, clear grouping, generous breathing room, restrained accent |
+| **Dense workspace** | Editors, trackers, dashboards, pro tools | Crisp alignment, tight vertical rhythm, scan-friendly columns, minimal decoration |
+| **Editorial** | Readers, docs, journals, content feeds | Strong typographic voice, comfortable measure, hierarchy carried by type and space |
+| **Canvas-first** | Photo, media, drawing, maps, spatial work | Content owns the frame; controls stay light, translucent or out of the way |
+| **Expressive brand** | Marketing pages, launches, cultural products | Intentional type pairing, confident color or imagery, one clear point of view |
+
+Tune three levers to hold that posture across screens: **type voice**
+(neutral system sans for invisible chrome, editorial or display face when
+voice matters), **tonal temperature** (cool neutral, warm paper, or deep
+studio dark matched to the subject), and **density rhythm** (tight where
+people scan and compare, open where they read or decide). Record deliberate
+departures from the neutral utility defaults in the
+[design record](design-record.md).
+
 ## Look at the whole screen, then the detail
 
 | Symptom | Compare | Try |

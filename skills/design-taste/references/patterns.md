@@ -20,7 +20,9 @@ Keep the glyph optically balanced and its hit area large enough. Supply
 an accessible action name and a tooltip with any shortcut on pointer
 platforms. Never make a tooltip the only way to learn a consequence.
 Distinguish similar commands with different scopes by placement and name.
-Keep explanations in the row's detail when the row already opens it.
+Keep long explanations in the row's detail when the row already opens it,
+but keep decision-critical terms (such as price, limits, or cancellation
+rules) visible before selection.
 Offer sorting or reordering when order matters to the task.
 
 ## App Chrome (title bar / toolbar / header)
@@ -55,17 +57,18 @@ Offer sorting or reordering when order matters to the task.
 
 - Fixed leading icon slot; title on line one; metadata on line two in
   secondary color; trailing value right-aligned in tabular figures.
-- Finished or archived items stay visible but recede (see dimming in
-  Foundations), with a bulk "clear finished" action when they pile up.
-- Truncate paths and IDs in the middle and titles at the end; show the full
-  text on hover or focus.
+- Finished or archived items stay visible but recede (see
+  [State Signals](foundations.md#state-signals)), with a bulk "clear
+  finished" action when they pile up.
+- Truncate paths and IDs in the middle and titles at the end; keep the
+  full text reachable on hover, focus, or tap/detail on touch platforms.
 
 ## Detail Panels and Inspectors
 
-- In a rounded window, a detail or editor panel either is the system
-  inspector or floats as a card: inset from the window edges, in the same
-  radius and shadow family as the other floating surfaces (input bar,
-  popovers). A square slab cut out of the window edge reads as harsh.
+- In a rounded window, a secondary detail or inspector panel either uses
+  a native split/inspector pane or floats as an inset card in the same
+  radius and shadow family as other floating surfaces (input bar,
+  popovers). Avoid a square slab cut awkwardly into a rounded window edge.
 - One visual language, behavior by job: short pickers stay native
   popovers that close on outside click; a long editing panel closes on
   outside click, Esc, or × without losing input (drafts persist, failed
@@ -138,13 +141,14 @@ Offer sorting or reordering when order matters to the task.
   into the affected item with a visible label, symbol or shape that
   remains clear without color, hover or motion. Put the cause and
   recovery nearby when action is needed.
-- A steady cue can persist until resolved. A brief response may mark a
-  transition. When several items need attention, offer a summary that
-  leads to the next one.
+- Keep ongoing attention cues steady until resolved instead of pulsing or
+  blinking. Reserve brief motion for transitions, and when several items
+  need attention, offer a summary that leads to the next one.
 
 ## Metrics, Quotas, Usage
 
-- Keep scope, units and direction clear. Preserve a pinned period or
+- Keep scope, units and direction clear (for example, whether a bar or
+  percentage shows remaining or used). Preserve a pinned period or
   account when unavailable. Never silently substitute another.
 - Keep estimates, bounds and partial totals distinguishable at a glance.
   “At least 12” and “12” convey different facts. Move the calculation
@@ -162,7 +166,8 @@ Offer sorting or reordering when order matters to the task.
   from a filter with no matches. Offer to clear the filter in place.
 - **Loading.** Preserve useful content. Use a skeleton when the layout
   is known, a progress value when measurable and a spinner otherwise.
-- **Error.** Show what failed, why if known and a way to recover.
+- **Error.** Show what failed, why if known and a way to recover, in
+  plain language without raw stack traces.
 - **Finished.** State the outcome, including any partial failure, and
   give the most useful next action priority.
 
@@ -177,7 +182,9 @@ Offer sorting or reordering when order matters to the task.
 
 - Visible labels, never placeholder-only. Mark the rarer case: optional or
   required, whichever is fewer.
-- Validate on blur and place the message under the field in plain language.
+- Validate after the user edits a field (on blur or submit) rather than
+  on initial focus, and place the message under the field in plain
+  language.
 - Prefill what can be inferred.
 
 ## Onboarding

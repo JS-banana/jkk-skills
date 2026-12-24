@@ -17,24 +17,32 @@ behind them; keep them unless the design record says otherwise.
 | Contrast setting | `prefers-contrast`, `forced-colors` | Increase Contrast | Increase Contrast | M3 medium/high contrast | contrast themes |
 | Radius | scale below | concentric, continuous corners | concentric, continuous corners | M3 shape scale | 4px controls, 8px windows and overlays |
 
+Mini-programs and embedded apps inherit their host mobile platform's
+type and touch minimums while reserving space for host chrome.
+
 ### Platform Idioms
 
-- **Native desktop.** Use platform menus, shortcuts and window controls.
-  On Mac let system materials distinguish chrome from content. Keep
+- **Native desktop.** Use platform menus, shortcuts, window controls and
+  pointer-first density (inline inspectors, hover and context commands).
+  On Mac let system materials distinguish chrome from content and keep
   focus visible as people resize panes and switch windows.
-- **Web.** Preserve reading order, focus and navigation as the layout
-  adapts. Support both pointer and touch on the same device.
-- **Mobile.** Keep frequent actions within reach. Respect safe areas,
-  text scaling and each platform's back and dismissal conventions.
-- **Mini-programs and embedded apps.** Leave room for host controls,
-  avoid duplicate navigation and check the main action with the keyboard
-  open. Use the host's own presentation patterns where available.
+- **Web.** Preserve reading order, keyboard focus and link/URL
+  shareability across narrow to ultrawide viewports. Support pointer and
+  touch without assuming hover.
+- **Mobile.** Keep primary actions within thumb reach. Follow native
+  navigation transitions (tab bars, bottom sheets, edge-swipe back),
+  safe areas and Dynamic Type or font scaling.
+- **Mini-programs and embedded apps.** Leave room for the host capsule
+  and safe areas, avoid duplicate navigation bars, rely on the host's
+  native pickers, half-sheets and payment flows, and keep primary actions
+  clear of the software keyboard and bottom bar.
 
 ## Color
 
 Name colors by role. Prefer system semantic colors on Apple platforms,
 Material roles on Android and theme resources on Windows. Define custom
 brand or data colors centrally with variants for supported appearances.
+Never hard-code colors in views.
 
 For web or custom drawing, use the palette below as a starting point.
 Check each foreground on its actual background with `scripts/contrast.py`.
@@ -60,10 +68,12 @@ Check each foreground on its actual background with `scripts/contrast.py`.
 | `status.attention` | `#A35700` | `#F5B04C` | Needs the user |
 | `status.danger` | `#D1362F` | `#FF6B63` | Error, destructive |
 
-Use one primary accent and reserve status colors for status. Check
-accent text on its actual tint and hover fills. Adjust lightness in the
-direction that improves contrast against each background. Test light,
-dark and increased contrast separately.
+When no brand palette is set, use one primary accent and reserve status
+colors for status. Check accent text on its actual tint and hover fills,
+adjusting lightness to improve contrast against each background. Dark
+themes use a dark gray canvas rather than pure black and off-white text
+rather than pure white (unless a media-canvas or OLED design record calls
+for true black). Test light, dark and increased contrast separately.
 
 Compare chart series with each other and with nearby brand and status
 colors. Include both tiny marks and large filled areas. Add direct labels,
@@ -95,10 +105,12 @@ Each state gets its own channel, and none relies on color alone:
 
 ## Typography
 
-- **Families**: system first. Web stack `system-ui, -apple-system, "Segoe
-  UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans
-  SC", sans-serif`; mono `ui-monospace, "SF Mono", "JetBrains Mono", Menlo,
-  monospace`.
+- **Families**: system first for application chrome and utilities
+  (expressive or editorial surfaces may pair a display or serif face
+  recorded in the design record). Web stack `system-ui, -apple-system,
+  "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+  "Noto Sans SC", sans-serif`; mono `ui-monospace, "SF Mono", "JetBrains
+  Mono", Menlo, monospace`.
 - **Platform styles**: macOS text styles (`.body` 13pt, `.callout`,
   `.subheadline`, `.headline`, `.title3`...; no Dynamic Type); iOS Dynamic
   Type styles only; Android M3 type scale in sp; Windows type ramp
@@ -106,8 +118,9 @@ Each state gets its own channel, and none relies on color alone:
 - **Web scale** (convention): 12 · 13 · 14 · 16 · 20 · 24 · 32 · 40px.
   Headings line height 1.2–1.3; Latin body 1.5; CJK body 1.6–1.75 (inside
   the 1.5–2.0 range of W3C jlreq).
-- **Weights**: regular, medium, semibold; bold is rare and avoided in dense
-  CJK. Avoid ultralight, thin, and light for UI text.
+- **Weights**: regular, medium, semibold; bold is reserved for clear
+  hierarchy and avoided in dense CJK. Avoid ultralight, thin, and light
+  for UI text.
 - **CJK**: no added letter spacing in body text; no synthesized bold.
 - **Numbers**: tabular figures for anything that updates live
   (`font-variant-numeric: tabular-nums`, `.monospacedDigit()`).
