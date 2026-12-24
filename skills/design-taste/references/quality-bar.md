@@ -46,9 +46,15 @@ big mistake; it is many small inconsistencies.
 - Every surface defines empty, loading, error, and finished states, plus
   overflow, zero, and unknown data. No placeholder ("—", "N/A", lorem
   ipsum) ships to users; unknown values hide or explain themselves.
-- Changing values have reserved width; data updates cause no layout shift.
-- Every supported theme renders every screen legibly; no hard-coded color
-  bypasses the theme.
+- Blocking or data-integrity failures stay visible in-page with a clear
+  next step; never hide an error by swapping out a primary toolbar action
+  icon.
+- Hiding scrollbars never causes silent overflow truncation below the
+  fold; full-load content remains discoverable.
+- Changing values have reserved width; data updates and transient sample
+  gaps cause no layout shift or flicker.
+- Every supported theme renders every screen legibly, including
+  high-contrast modes; no hard-coded color bypasses the theme.
 - Destructive actions state consequence and scope, and the default choice
   is the safe one.
 
@@ -64,18 +70,26 @@ big mistake; it is many small inconsistencies.
 - Give the main reading or action clear priority. A monitoring view may
   need no prominent button.
 - About three text levels per view: title, body, secondary.
-- Remove redundant toggles, headings, helper paragraphs and copied
-  summaries. Keep context when a separate pane or preview needs it.
+- Remove redundant toggles, headings, helper paragraphs, repeated global
+  filters and copied summaries. Keep context when a separate pane or
+  preview needs it.
+- Keep one chrome dialect across sibling screens, sheets, pickers and
+  disclosure rows; keep every setting under the surface it actually
+  governs.
 - Icon-only commands remain understandable without hovering. Check that
   shrinking a glyph has preserved the target size and focus indicator.
-- Counts and metrics appear only if they change what the user does.
+- Counts, reorder controls and metrics appear only if they change what
+  the user does.
 
 ### Layout
 - Spacing comes from one scale; equal things get equal padding.
+- In compact bars and readings, keep `icon < intra-group < inter-group`.
 - Edges align to a few vertical lines; icons center optically on text.
 - Group with proximity and fills; no box-in-box, no doubled borders.
 - Radii come from one scale; nested corners are concentric where the
   platform does that.
+- Toggling an inspector or drawer does not squeeze adjacent grid columns
+  mid-transition.
 
 ### Typography
 - Sizes, weights, line heights, and CJK setting follow Foundations ›
@@ -86,8 +100,11 @@ big mistake; it is many small inconsistencies.
 
 ### Color
 - One accent; status colors for status only.
-- Each theme tuned on its own per Foundations › Color; no inverted brand
-  colors.
+- Each theme tuned on its own per Foundations › Color, including
+  high-contrast variants; no inverted brand colors and no hard-coded RGB
+  literals in views.
+- Multi-series and category colors stay perceptually distinct from one
+  another and from adjacent brand or status colors on the same screen.
 - Accent-colored text and icons use one accent-text role per theme; a
   failing pair is fixed in that role, not per view.
 - A color theme reaches every surface it claims (canvas, cards, panels,
@@ -125,7 +142,9 @@ big mistake; it is many small inconsistencies.
 ### Copy
 - Action labels name the outcome with a verb ("继续对话", "移入历史").
   Follow the [control choices](patterns.md#choosing-controls) for icons.
-- One term per concept; no internal jargon in the UI.
+- One term per concept across the whole product (no mixing synonyms or
+  inconsistent unit spacing like `18 %` vs `18%`); no internal jargon in
+  the UI.
 - Warm or playful copy that states a fact ("3 done today", "all done")
   uses the right data semantic; check what the count actually counts.
 - Chinese UI uses full-width punctuation and natural word order; mixed
@@ -141,6 +160,17 @@ big mistake; it is many small inconsistencies.
 - Rainbow accents, gradients on every surface, glow as decoration.
 - Three primary buttons in one view; tiny gray text for important
   information; walls of equal-weight text.
+- Engineering-defensive clutter: permanent `ⓘ` badges on every clickable
+  row, red `!` alarms bolted onto green charts, verbose `"Updating..."` or
+  `"Sampling..."` text in tight chrome, detached `"Peak:"` captions or
+  `≥` caveats on routine readings.
+- Design dialect drift across screens: inconsistent modal confirm/close
+  placement, bare and bordered pickers side by side, chevrons with
+  conflicting behaviors, or gratuitous `^ v` reorder buttons on tiny
+  fixed lists.
+- Noisy gray hover slabs across compact glance popovers or mini-chart
+  columns, and hidden scrollbars that silently cut off content below the
+  fold.
 - Mixed icon styles, sizes, and stroke weights.
 - Meaningless counts, duplicated controls, labels that restate the obvious.
 - Animated decoration that never stops; spinners for instant actions.

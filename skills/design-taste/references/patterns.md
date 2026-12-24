@@ -15,21 +15,30 @@ Start with the task and what the user can recognize at a glance.
 | The row and a button both open the same detail | One activatable row with a disclosure cue | Preserve keyboard activation and a way back. Keep separate row actions independent. |
 | Infrequent commands on one item | A More menu on that item, with short verb labels | Keep the target unambiguous and the menu available to keyboard and touch users. |
 | A visual choice such as list density | A small sample of the result inside each option | Show the selected state and give each sample a meaningful accessible name. |
+| Dual-surface visibility (e.g. detail panel and compact bar) | One shared table with a conditional second column shown only when enabled and items > 1 | Enforce caps and non-empty guards inline instead of duplicating a second checklist. |
 | Unknown action, competing scopes, permission, payment or deletion | A visible label naming the action and object | Show the target, consequence and recovery path before commitment. |
 
 Keep the glyph optically balanced and its hit area large enough. Supply
 an accessible action name and a tooltip with any shortcut on pointer
 platforms. Never make a tooltip the only way to learn a consequence.
 If two refresh actions affect different data, distinguish them by placement
-and name or move one into its own scope.
+and name or move one into its own scope. Avoid stacking permanent `ⓘ`
+badges on every row of an already-clickable list; let row activation and
+detail views carry methodology. Prefer a sensible fixed order over per-row
+reorder arrows (`^ v`) or oversized pinned-item exceptions when item count
+is small and stable.
 
 ## App Chrome (title bar / toolbar / header)
 
 - Use the platform's toolbar layout. Keep the current location visible,
   add live context only when useful and group commands by scope.
-- Keep one presentation style within a group. Reserve width for live
-  values and collapse secondary actions first as the window narrows.
-  Check focus and loading feedback after the group collapses.
+- Keep one presentation style within a group (do not mix bare and
+  bordered pickers side by side). Reserve width for live values and
+  degrade constrained horizontal chrome in stages: tighten spacing first,
+  shorten labels and units next, then collapse secondary groups while
+  keeping the primary anchor intact. Never let temporary visual collapse
+  halt the underlying data updates, and recheck focus and loading feedback
+  after collapse.
 
 ## Sidebar and Navigation
 
@@ -71,29 +80,60 @@ and name or move one into its own scope.
   targets, a day list) closes only explicitly.
 - When the panel sits beside content, the content's width changes in the
   same transition as the panel, including when the panel's content type
-  and width change; otherwise the panel seems to jump out.
+  and width change; otherwise the panel seems to jump out. Wait for actual
+  available width before increasing grid columns on close so adjacent
+  cards never squeeze or truncate mid-animation.
+- Flow inspector controls naturally from top to bottom in grouped
+  sections (display/state, grouped actions, separated destructive card)
+  rather than leaving an empty middle void with cramped footer icons.
 - The side-by-side threshold counts the panel's insets, not just its
   width.
+
+## Compact Overlays and Glance Panels
+
+- Group sibling items inside one divided card with clear canvas-vs-card
+  tonal separation rather than giving every item its own card or making a
+  popover look like a shrunken opaque copy of the main window.
+- Keep top chrome light: direct jump-to-app and refresh actions beat
+  nested dropdown menus; keep configuration inside the main app.
+- On pointer platforms, keep hover quiet inside compact glance cards and
+  mini-charts (use press states and focal point callouts instead of gray
+  hover blocks across every row).
+- If scrollbars are hidden for visual calm, test maximum-load content to
+  ensure lower sections are not silently truncated; use a tight bottom
+  edge fade (~16–20pt) rather than a wide washout or a floating
+  "scroll down" button.
+- Small and medium glance cards or widgets focus on one decisive reading
+  with clear scope; avoid nested containers, dense toolbars or tiny
+  inline action buttons.
 
 ## Settings
 
 - **macOS**: a Settings window opened from the app menu with ⌘, (no
-  toolbar settings button). Several panes switch through a toolbar that
-  marks the current one; the title follows the pane; minimize and zoom are
-  disabled; reopening restores the last pane. SwiftUI: a `Settings` scene
-  with a `TabView`, grouped `Form` inside each pane.
+  toolbar settings button), or a clean grouped settings view when a
+  menu-bar-only app manages its own window. Several panes switch through
+  a toolbar that marks the current one; the title follows the pane;
+  minimize and zoom are disabled; reopening restores the last pane.
 - **Windows**: a full-page Settings item at the foot of the navigation
   pane; one scrolling column up to about 1000px wide; settings cards with
   controls at the trailing edge.
 - **iOS and Android**: an in-app settings screen of grouped rows.
 - **Web**: a settings route; left navigation for several groups, a content
   column around 640–720px (convention).
-- Give each row a clear label and a trailing control. Add a description
-  only for a non-obvious effect, dependency or trade-off. Use segments
-  or radio buttons for a few choices, switches for booleans and a stepper
-  or field for numbers.
+- Give each row a clear label and a trailing control. Keep icon slots and
+  navigation cues consistent across groups (a disclosure chevron should
+  not open a modal on one row and switch tabs on the next). Add a
+  description only for a non-obvious effect, dependency or trade-off. Use
+  segments or radio buttons for a few choices, switches for booleans and
+  a stepper or field for numbers.
   Item editors (accounts, presets) get their own page, apart from global
   toggles. Never duplicate a system-wide setting.
+- Keep scope honest: place each setting under the surface it actually
+  governs. When a preference can be toggled from two surfaces (global
+  settings and an item inspector), back both by one source of truth with
+  bidirectional sync. When a global mode masks a local option (such as
+  "icon only"), explain it inline with a quick way to turn the override
+  off instead of silently changing unrelated settings.
 - Apply immediately, validate inline, and confirm only destructive changes.
   Show a live preview for visual settings, kept on the same page as the
   options it previews.
@@ -129,8 +169,12 @@ and name or move one into its own scope.
 - One status vocabulary for the whole product (for example idle, running,
   needs you, done, failed, ended), each a fixed word, color, and icon,
   recorded in the design record's signal map.
-- Motion only while something is in progress. "Needs you" is steady, not
-  blinking.
+- Encode state into the primary visual element first (chart stroke or bar
+  color, subtle terminal pulse, mark posture) instead of bolting red `!`
+  alarm icons onto a calm-colored visualization; keep the non-color cue
+  (numeric threshold, label or on-demand detail) intact.
+- Motion only while something is in progress or at an active critical
+  threshold. "Needs you" is steady, not blinking.
 - When several items can need attention, a summary ("1 needs you · 2
   running") that jumps to the next item by priority beats scanning.
 
@@ -144,9 +188,18 @@ and name or move one into its own scope.
 - Pair threshold colors with a number and an additional cue. Mark a stale
   value with its observation time. Never silently substitute a different
   period, account or zero for a missing value.
+- Keep primary scanning slots clean: place methodology footnotes, `≥`/`~`
+  qualifiers and per-row `ⓘ` explanations in details unless they change
+  the user's immediate action. Global filters belong once at global scope,
+  never duplicated inside individual card headers.
 - Use digits for exact readings, aligned bars for comparison and short
-  trends for change over time. A ring needs a readable value and scope.
-  Show units and distinguish estimates from actual amounts.
+  trends for change over time. Label peaks or hovered points directly on
+  the mark (clamped inside the plot bounds so edge labels never clip)
+  rather than adding a separate `"Peak:"` metadata row. Hide redundant
+  axis gridlines on simple bar charts, enforce spacing on dense axis
+  labels, and avoid zero-value clutter or orphan legend rows. A ring
+  needs a visible track, readable value and scope. Show units and
+  distinguish estimates from actual amounts.
 
 ## Empty, Loading, Error, Finished
 
@@ -169,6 +222,10 @@ and name or move one into its own scope.
 
 - Title the dialog with the action; the body states the consequence and its
   scope ("Ends the session and 2 running tasks").
+- Follow the platform's confirmation and dismiss placement consistently
+  across every dialog and sheet in the product (for example trailing
+  bottom-right actions with Return/Esc on desktop; bottom primary bar or
+  consistent sheet header on mobile and mini-programs).
 - The default button is the safe one; button order follows the platform.
 - Prefer undo or soft delete over confirmation.
 
@@ -203,6 +260,8 @@ and name or move one into its own scope.
 
 - Preserve the chosen silhouette and expression in the smallest placement.
   Check both themes and any monochrome treatment in context.
-- A brief response to an action may carry personality. Keep the resting
-  pose still and clear of content and the caret. Honor reduced motion and
-  make an optional companion easy to hide.
+- Map micro-gestures to real product events (open, loading, fresh update,
+  alert, wake) following [event-driven micro-motion](foundations.md#motion):
+  keep the resting pose identical to the static mark, add cooldowns and
+  entry delays, run zero idle timers, honor reduced motion and make an
+  optional companion easy to hide.

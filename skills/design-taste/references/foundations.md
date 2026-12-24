@@ -17,6 +17,29 @@ behind them; keep them unless the design record says otherwise.
 | Contrast setting | `prefers-contrast`, `forced-colors` | Increase Contrast | Increase Contrast | M3 medium/high contrast | contrast themes |
 | Radius | scale below | concentric, continuous corners | concentric, continuous corners | M3 shape scale | 4px controls, 8px windows and overlays |
 
+### Platform Idioms
+
+Numeric floors prevent breakage; platform idioms decide whether the
+interface feels native and intentional rather than ported. Keep these
+separate from framework code.
+
+- **macOS and desktop native**: quiet chrome, system semantic materials,
+  hairline strokes and light elevation over heavy shadows; calm, dense
+  pointer workflows; compact resident or popover surfaces stripped of
+  clutter; trailing bottom-right modal confirmation and native menus or
+  shortcuts. Avoid inflated mobile screens or web-card templates.
+- **Web (desktop and responsive)**: decisive typographic hierarchy and
+  breathing room; intentional breakpoints with zero layout shift;
+  explicit keyboard focus rings; pointer-plus-touch adaptation; avoid
+  generic dark-mesh or gradient-card templates.
+- **Mobile (iOS and Android)**: thumb-reachable primary actions and
+  generous touch targets; press feedback with no hover dependence; bottom
+  sheets and stack navigation; resilient to font scaling and safe areas.
+- **Mini-programs and embedded host apps**: narrow viewports optimized
+  for instant scannability; clearance for host top chrome and capsules;
+  direct bottom-bar primary actions and half-screen sheets; lightweight
+  motion and restrained styling that never compete with the host shell.
+
 ## Color
 
 Name colors by role, never by hue or screen. On Apple platforms use the
@@ -57,7 +80,13 @@ accent is lighter (warm browns, sage greens) darkens `accent.text` in
 light mode, about 20% toward black keeps the hue, and checks it on its
 tint and hover fills. Dark themes use a dark gray
 canvas rather than pure black, and off-white rather than pure white text
-(Material convention). Code and terminal areas get their own palette per
+(Material convention). Custom semantic color tokens define light, dark,
+and high-contrast variants together rather than scattering raw RGB values
+in views. For multi-series charts and category tags, verify each new hue
+is perceptually distinct from both sibling series and adjacent brand or
+status colors on the same screen; keep filled bar hues clean and vibrant
+while using crisp legends and darkened high-contrast variants so bars do
+not turn muddy. Code and terminal areas get their own palette per
 theme (foreground, background, cursor, selection, 16 ANSI colors), and an
 app that hosts terminals answers color queries with that palette.
 
@@ -65,8 +94,14 @@ app that hosts terminals answers color queries with that palette.
 
 Each state gets its own channel, and none relies on color alone:
 
-- **Hover / pressed**: `fill.hover` / `fill.pressed`. The fill is
-  transient and exempt; text on it still meets 4.5:1.
+- **Hover / pressed**: on pointer platforms, use `fill.hover` on
+  navigation lists, tables and primary toolbars where scanning benefits
+  from row targeting; on compact glance popovers, dense card stacks and
+  mini-chart columns, prefer quiet pointer feedback (press state, focal
+  data-point highlight or callout) rather than painting gray hover slabs
+  across every region. Hover fills are transient and exempt; text on them
+  still meets 4.5:1. Touch platforms rely on press feedback and target
+  size, never hover.
 - **Selected**: either `fill.selected` *plus* a non-color cue (a 2–3px
   accent leading bar, a checkmark, or a filled icon), or a solid accent
   fill with `on.accent` text. A soft fill alone sits near 1.2:1 against
@@ -110,6 +145,11 @@ Each state gets its own channel, and none relies on color alone:
   panels and popovers, 20 sheets. On Apple platforms keep nested corners
   concentric (inner = outer − padding; SwiftUI `ConcentricRectangle`). On
   Windows use the platform's 4 and 8.
+- **Grouping rhythm**: in compact bars, headers and tabular readings, keep
+  `icon-to-label < intra-group (label-to-value) < inter-group (module-to-module)`.
+  Reserve a fixed slot for changing digits without stretching a
+  single-line label and value apart inside an oversized box, or the eye
+  will group the value with the neighboring module.
 - **Icons**: 12 inline meta, 16 rows and buttons, 20 primary navigation,
   24 toolbar or hero; strokes about 1.5px at 16–20. On a 24 grid a circle
   spans 20, a square 18; solid full-bleed glyphs drop one step smaller.
@@ -146,12 +186,31 @@ Prefer fills and spacing to shadows; shadows are for floating layers.
 - **Continuity.** Identify the stable anchor before moving anything.
   Keep the target and focus reachable. Make space before inserting content,
   reverse the sequence on dismissal and accept new input mid-transition.
+  When opening or closing an adjacent panel changes a grid's column count,
+  decouple column expansion from the toggle boolean (shrink before
+  opening; wait for reclaimed width before adding columns on close) so
+  cards never squeeze or truncate mid-transition.
 - **Live values.** Only interpolate comparable measurements of the same
-  item. On a reset, account switch or missing sample, show the new state
-  directly. Keep fast digits steady and advance visible charts only as
-  samples arrive. Never animate through invented readings.
-- **Idle.** Stop at the resting state. If a task genuinely needs an ongoing
-  indicator, bound its work to visible activity and respect low-power mode.
+  item. Distinguish four states so live surfaces stay calm:
+  1. *Cold start (before first sample)*: omit the optional slot or show a
+     quiet non-textual activity cue; avoid verbose `"Loading..."` strings
+     in compact chrome.
+  2. *Nominal*: keep tabular digits in a reserved width and advance
+     charts only as real samples arrive.
+  3. *Transient miss or re-baseline*: hold the last valid reading briefly
+     through a short grace window so neighboring items never blink or
+     jump.
+  4. *Confirmed unavailable, stale, reset or account switch*: switch
+     directly to an explicit quiet state or the new value; never animate
+     through invented readings.
+- **Idle and event-driven micro-motion.** Stop at the resting state, and
+  keep the resting frame identical to the static mark. Bind subtle brand
+  or status micro-motion to real lifecycle events (panel open, active
+  loading, fresh reading, threshold alert, wake) with four guards: delay
+  loading motion (~150–200ms) so fast work stays still; apply cooldowns
+  to rapid data or hover triggers so updates never jitter; use zero idle
+  timers and suspend when hidden, occluded, locked or asleep; snap
+  directly to a static semantic pose under reduced motion.
   [Review the transition](process.md#review-motion) on the actual path.
 
 ## Implementation Starters

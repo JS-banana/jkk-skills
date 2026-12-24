@@ -6,14 +6,23 @@ review read-only and use existing evidence before asking for new captures.
 
 ## Diagnose
 
-- Identify the user's primary task and the surface where they most often
-  perform it. For a redesign, write a short working brief covering the
-  intended character, an unwanted feel, constraints, reference traits and
-  the one surface that should carry the identity.
+- Identify the user's primary task, target platform idiom and the surface
+  where they most often perform it. Start by naming what already works
+  (restraint, signature details, working hierarchy) so later polish does
+  not flatten the product's character. For a redesign, write a short
+  working brief covering the intended character, an unwanted feel,
+  constraints, reference traits and the one surface that should carry the
+  identity.
 - Observe the current flow. Include the state before and after an action,
   such as opening a detail pane while data refreshes. Look at the matching
   component and its callers. Record the version or build if the installed
   product and source differ.
+- Audit for cross-surface dialect drift on products with multiple
+  iterations: compare modal shells and confirm/close placement, sibling
+  control chrome, icon slots, categorical color collisions, terminology
+  and setting scopes across screens. Whenever a user points out one
+  instance (a misplaced sheet button, noisy hover fill, redundant reorder
+  arrow), sweep every sibling surface for the same pattern.
 - Classify each symptom by meaning, information priority, platform fit or
   finish. Tie it to evidence such as a screen region or source location.
   Group repeated causes and keep each user concern traceable to a fix.
@@ -115,8 +124,9 @@ back, hide the ring before reclaiming the space.
    feel. Record the implemented interaction separately for acceptance.
 2. Inspect the first response, intermediate frames where elements share
    space, and the settled state. Step through the original frames around
-   the risky instant. Look for overlaps, duplicated labels, clipped
-   content, transient zeroes, focus jumps and a one-frame flash.
+   the risky instant. Look for overlaps, mid-transition grid column
+   squeezes, duplicated labels, clipped content, transient zeroes or
+   blinking live readings, focus jumps and a one-frame flash.
 3. Reverse or interrupt the action midway, repeat it quickly, and let an
    update arrive while the view closes. Confirm the latest valid state
    wins and input, selection and scroll position survive as intended.
@@ -169,10 +179,14 @@ Explain invisible changes before the user tries them.
 
 Check each affected state against the [quality bar](quality-bar.md).
 Compare the same fixture at the same scale, theme and width. For a
-redesign, include light and dark, narrow and wide, and representative
-failure and overflow cases. Add contrast and keyboard checks and the
-motion review when relevant. Show the difference and label anything
-unverified. Avoid changing machine-wide preferences without consent.
+redesign, include light and dark, high-contrast, narrow and wide, and
+representative failure and overflow cases. Add contrast and keyboard
+checks and the motion review when relevant. Also check daily-driver
+frictions that static screenshots miss: pointer hover noise on compact
+surfaces, scrollbar behavior with an external mouse or "always show"
+preference, full-load overflow below the fold, and window or focus
+handoff. Show the difference and label anything unverified. Avoid
+changing machine-wide preferences without consent.
 
 ## Capture
 
